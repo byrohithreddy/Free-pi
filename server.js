@@ -63,7 +63,7 @@ const d1Adapter = {
 };
 
 function resolveRequestOrigin(req) {
-  if (process.env.FRONTEND_URL) {
+  if (isProd && process.env.FRONTEND_URL) {
     return process.env.FRONTEND_URL.replace(/\/+$/, "");
   }
   const forwardedProto = req.get("x-forwarded-proto");

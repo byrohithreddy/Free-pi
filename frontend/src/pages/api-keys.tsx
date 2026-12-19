@@ -244,7 +244,7 @@ export default function ApiKeys() {
           <CardContent className="space-y-4 p-5">
             <div className="relative group">
               <pre className="p-4 rounded-xl bg-muted/50 text-foreground font-mono text-xs overflow-x-auto border border-border">
-{`curl -X POST ${(import.meta.env.VITE_API_URL?.replace(/\/+$/, "") || (typeof window !== "undefined" ? window.location.origin : "https://your-api-domain"))}/api/payments \\
+{`curl -X POST ${(typeof window !== "undefined" ? window.location.origin : "https://your-domain.com")}/api/payments \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: sk_live_your_secret_key" \\
   -d '{

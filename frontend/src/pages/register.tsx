@@ -40,6 +40,7 @@ export default function Register() {
   const { toast } = useToast();
   const registerMutation = useRegisterMerchant();
   const [apiKeys, setApiKeys] = useState<{ public: string; secret: string } | null>(null);
+  const [pendingAuth, setPendingAuth] = useState<{ token: string; merchant: any } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const form = useForm<RegisterFormValues>({
@@ -59,7 +60,7 @@ export default function Register() {
       {
         onSuccess: (res) => {
           setApiKeys({ public: res.apiKeyPublic, secret: res.apiKeySecret });
-          login(res.token, res.merchant);
+          setPendingAuth({ token: res.token, merchant: res.merchant });
           toast({ title: "Account Initialized", description: "Your merchant profile has been provisioned." });
         },
         onError: (err: any) => {
@@ -140,7 +141,12 @@ export default function Register() {
 
             <Button 
               className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs gap-2 shadow-lg shadow-primary/20" 
-              onClick={() => setLocation("/dashboard")}
+              onClick={() => {
+                if (pendingAuth) {
+                  login(pendingAuth.token, pendingAuth.merchant);
+                }
+                setLocation("/dashboard");
+              }}
             >
               <span>Enter Merchant Dashboard</span>
               <ArrowRight className="h-4 w-4" />

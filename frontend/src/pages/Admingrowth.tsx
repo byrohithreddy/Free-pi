@@ -82,7 +82,6 @@ type AdminGrowthStats = {
   recentTransactions: RecentTransaction[];
 };
 
-const apiBaseUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, "") || "";
 const adminAuthStorageKey = "fp_admin_growth_auth";
 
 const formatRupees = (paise: number) =>
@@ -93,7 +92,7 @@ const formatRupees = (paise: number) =>
   }).format(paise / 100);
 
 async function fetchAdminGrowthStats(authHeader: string): Promise<AdminGrowthStats> {
-  const response = await fetch(`${apiBaseUrl}/api/merchant/admin-growth`, {
+  const response = await fetch(`/api/merchant/admin-growth`, {
     headers: { Authorization: authHeader },
   });
 

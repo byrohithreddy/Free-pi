@@ -18,12 +18,8 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/Landing";
 import Donate from "@/pages/Donate";
 import { useEffect } from "react";
-import { setBaseUrl } from "@workspace/api-client-react";
 
-// Initialize API client
-if (import.meta.env.VITE_API_URL) {
-  setBaseUrl(import.meta.env.VITE_API_URL);
-}
+// Merged Worker + Static Assets uses same-origin /api/* routes automatically.
 
 const queryClient = new QueryClient({
   defaultOptions: {
