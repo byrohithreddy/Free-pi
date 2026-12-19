@@ -51,6 +51,7 @@ export default function Analytics() {
     query: {
       queryKey: getGetMerchantStatsQueryKey(),
       refetchInterval: 30000,
+      refetchIntervalInBackground: false,
     }
   });
 

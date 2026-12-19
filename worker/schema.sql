@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS merchants (
   upi_id TEXT NOT NULL,
   phone TEXT,
   api_key_public TEXT NOT NULL UNIQUE,
-  api_key_secret_hash TEXT NOT NULL,
+  api_key_secret_hash TEXT NOT NULL UNIQUE,
   total_transactions INTEGER NOT NULL DEFAULT 0,
   total_collected INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -36,14 +36,27 @@ CREATE TABLE IF NOT EXISTS transactions (
   transaction_hash TEXT NOT NULL,
   merchant_notes TEXT,
   utr_number TEXT,
+  idempotency_key TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   confirmed_at TEXT,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Indexes
+-- Indexes for fast O(1)/O(log N) lookups under high traffic
+CREATE UNIQUE INDEX IF NOT EXISTS idx_merchants_api_key_secret_hash
+  ON merchants(api_key_secret_hash);
+
 CREATE INDEX IF NOT EXISTS idx_transactions_merchant_status_created
   ON transactions(merchant_id, status, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_transactions_merchant_confirmed_at
+  ON transactions(merchant_id, status, confirmed_at);
+
+CREATE INDEX IF NOT EXISTS idx_transactions_merchant_utr_status
+  ON transactions(merchant_id, status, utr_number);
+
+CREATE INDEX IF NOT EXISTS idx_transactions_status_created
+  ON transactions(status, created_at);
 
 CREATE INDEX IF NOT EXISTS idx_transactions_transaction_id
   ON transactions(transaction_id);
@@ -53,3 +66,7 @@ CREATE INDEX IF NOT EXISTS idx_transactions_order_id
 
 CREATE INDEX IF NOT EXISTS idx_transactions_utr_number
   ON transactions(utr_number);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_merchant_idempotency
+  ON transactions(merchant_id, idempotency_key)
+  WHERE idempotency_key IS NOT NULL;

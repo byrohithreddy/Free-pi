@@ -1,0 +1,44 @@
+name = "free-pi"
+main = "worker/src/index.js"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Serve the React/Vite production build directly from Cloudflare's edge CDN.
+# Only /api/* hits the Worker; all pages and assets bypass Worker invocation.
+[assets]
+directory = "./frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[observability]
+enabled = true
+
+[vars]
+NODE_ENV = "production"
+# Optional: comma-separated origins for external API callers (same-origin works automatically).
+# The first origin is also used when building payment links if explicitly set.
+# FRONTEND_URL = "https://your-custom-domain.com"
+
+# Secrets (set with `npx wrangler secret put <NAME>`, never commit values here):
+# - JWT_SECRET
+# - TRANSACTION_SECRET
+# - ADMIN_GROWTH_USERNAME
+# - ADMIN_GROWTH_PASSWORD
+
+[[d1_databases]]
+binding = "DB"
+database_name = "upi-payments"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Optional: Cloudflare KV for cross-isolate caching of hot lookups (>=60s TTL).
+# Create with: npx wrangler kv namespace create CACHE
+# [[kv_namespaces]]
+# binding = "CACHE"
+# id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Optional: Cloudflare native edge Rate Limiting binding (Wrangler v4+).
+# [[ratelimits]]
+# name = "RATE_LIMITER"
+# namespace_id = "1001"
+# simple = { limit = 180, period = 60 }

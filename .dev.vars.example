@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local `npm run cf:dev`, or set in production via:
+#   npx wrangler secret put JWT_SECRET
+#   npx wrangler secret put TRANSACTION_SECRET
+#   npx wrangler secret put ADMIN_GROWTH_USERNAME
+#   npx wrangler secret put ADMIN_GROWTH_PASSWORD
+JWT_SECRET=
+TRANSACTION_SECRET=
+ADMIN_GROWTH_USERNAME=
+ADMIN_GROWTH_PASSWORD=

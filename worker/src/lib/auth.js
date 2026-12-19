@@ -1,10 +1,26 @@
 // ============================================================
-// Auth utilities — fully using Web Crypto API
-// PBKDF2-SHA256 for password/key hashing (Cloudflare Workers compatible)
+// Auth utilities — Web Crypto API (Cloudflare Workers & Node 22 compatible)
+// - PBKDF2-SHA256 (salted, 100k iterations) for user passwords
+// - SHA-256 indexed digest for high-entropy 256-bit API secret keys
+// - HMAC-SHA256 JWT signing/verification
 // ============================================================
 
+const encoder = new TextEncoder();
+
+export function timingSafeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bytesA = encoder.encode(a);
+  const bytesB = encoder.encode(b);
+  const maxLen = Math.max(bytesA.length, bytesB.length);
+  let diff = bytesA.length ^ bytesB.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (bytesA[i] || 0) ^ (bytesB[i] || 0);
+  }
+  return diff === 0;
+}
+
 // ---------------------------------------------------------------------------
-// JWT (manual implementation using Web Crypto — HMAC SHA-256)
+// JWT (HMAC SHA-256)
 // ---------------------------------------------------------------------------
 
 function base64UrlEncode(data) {
@@ -19,7 +35,9 @@ function base64UrlDecode(str) {
 }
 
 async function getHmacKey(secret) {
-  const encoder = new TextEncoder();
+  if (!secret || typeof secret !== 'string') {
+    throw new Error('Signing secret is not configured');
+  }
   return crypto.subtle.importKey(
     'raw',
     encoder.encode(secret),
@@ -39,9 +57,10 @@ export async function signToken(payload, secret) {
   const signingInput = `${headerB64}.${payloadB64}`;
 
   const key = await getHmacKey(secret);
-  const encoder = new TextEncoder();
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(signingInput));
-  const sigB64 = base64UrlEncode(new Uint8Array(signature).reduce((s, b) => s + String.fromCharCode(b), ''));
+  const sigB64 = base64UrlEncode(
+    Array.from(new Uint8Array(signature), (b) => String.fromCharCode(b)).join('')
+  );
 
   return `${signingInput}.${sigB64}`;
 }
@@ -54,9 +73,6 @@ export async function verifyToken(token, secret) {
   const signingInput = `${headerB64}.${payloadB64}`;
 
   const key = await getHmacKey(secret);
-  const encoder = new TextEncoder();
-
-  // Decode the signature
   const sigDecoded = base64UrlDecode(sigB64);
   const sigBytes = new Uint8Array(sigDecoded.length);
   for (let i = 0; i < sigDecoded.length; i++) {
@@ -74,57 +90,65 @@ export async function verifyToken(token, secret) {
 }
 
 // ---------------------------------------------------------------------------
-// Password hashing (Web Crypto API — PBKDF2-SHA256)
+// Password hashing (PBKDF2-SHA256 with random 16-byte salt)
 // ---------------------------------------------------------------------------
 
-async function hashPassword(password) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password);
+function bytesToHex(bytes) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function hashPassword(password) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const keyMaterial = await crypto.subtle.importKey(
-    'raw', data, 'PBKDF2', false, ['deriveBits']
+    'raw',
+    encoder.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
   );
   const hashBuffer = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
-    keyMaterial, 256
+    keyMaterial,
+    256
   );
-  const hashArray = new Uint8Array(hashBuffer);
-  const saltHex = Array.from(salt).map(b => b.toString(16).padStart(2,'0')).join('');
-  const hashHex = Array.from(hashArray).map(b => b.toString(16).padStart(2,'0')).join('');
-  return saltHex + ':' + hashHex;
+  return `${bytesToHex(salt)}:${bytesToHex(new Uint8Array(hashBuffer))}`;
 }
 
-async function verifyPassword(password, stored) {
+export async function verifyPassword(password, stored) {
+  if (typeof stored !== 'string' || !stored.includes(':')) return false;
   const [saltHex, hashHex] = stored.split(':');
-  const salt = new Uint8Array(saltHex.match(/.{2}/g).map(b => parseInt(b, 16)));
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password);
+  if (!saltHex || !hashHex) return false;
+  const saltPairs = saltHex.match(/.{2}/g);
+  if (!saltPairs) return false;
+
+  const salt = new Uint8Array(saltPairs.map((b) => parseInt(b, 16)));
   const keyMaterial = await crypto.subtle.importKey(
-    'raw', data, 'PBKDF2', false, ['deriveBits']
+    'raw',
+    encoder.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
   );
   const hashBuffer = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
-    keyMaterial, 256
+    keyMaterial,
+    256
   );
-  const hashArray = new Uint8Array(hashBuffer);
-  const newHashHex = Array.from(hashArray).map(b => b.toString(16).padStart(2,'0')).join('');
-  return newHashHex === hashHex;
+  return timingSafeEqual(bytesToHex(new Uint8Array(hashBuffer)), hashHex);
 }
-
-export { hashPassword, verifyPassword };
 
 export async function comparePassword(password, hash) {
   return verifyPassword(password, hash);
 }
 
 // ---------------------------------------------------------------------------
-// API Key generation — using Web Crypto API
+// API Key generation & O(1) SHA-256 hashing (safe for 256-bit random keys)
 // ---------------------------------------------------------------------------
 
 function randomHex(bytes) {
   const arr = new Uint8Array(bytes);
   crypto.getRandomValues(arr);
-  return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+  return bytesToHex(arr);
 }
 
 export function generateApiKeys() {
@@ -134,15 +158,12 @@ export function generateApiKeys() {
 }
 
 export async function hashApiKey(key) {
-  return hashPassword(key);
-}
-
-export async function compareApiKey(key, hash) {
-  return verifyPassword(key, hash);
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(key));
+  return `sha256:${bytesToHex(new Uint8Array(digest))}`;
 }
 
 // ---------------------------------------------------------------------------
-// Transaction ID generation
+// Transaction ID & HMAC integrity hash
 // ---------------------------------------------------------------------------
 
 export function generateTransactionId() {
@@ -151,20 +172,15 @@ export function generateTransactionId() {
   return `TXN_${date}_${random}`;
 }
 
-// ---------------------------------------------------------------------------
-// Transaction hash — using Web Crypto HMAC SHA-256
-// ---------------------------------------------------------------------------
-
 export async function generateTransactionHash(merchantId, amount, orderId, transactionId, timestamp, secret) {
   const data = `${merchantId}|${amount}|${orderId}|${transactionId}|${timestamp}`;
   const key = await getHmacKey(secret);
-  const encoder = new TextEncoder();
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(data));
-  return Array.from(new Uint8Array(signature)).map(b => b.toString(16).padStart(2, '0')).join('');
+  return bytesToHex(new Uint8Array(signature));
 }
 
 // ---------------------------------------------------------------------------
-// UPI Intent URLs (identical business logic)
+// UPI Intent URLs
 // ---------------------------------------------------------------------------
 
 export function generateUPIIntentURLs(vpa, payeeName, amountPaise, orderId, txnRef) {
@@ -187,12 +203,7 @@ export function generateUPIIntentURLs(vpa, payeeName, amountPaise, orderId, txnR
     `purpose=00`,
   ].join('&');
 
-  const generic = `upi://pay?${params}`;
-  const intentBase = `intent://pay?${params}#Intent;scheme=upi`;
-
   return {
-    generic,
-    gpay: `${intentBase};package=com.google.android.apps.nbu.paisa.user;end`,
-    bhim: `${intentBase};package=in.org.npci.upiapp;end`,
+    generic: `upi://pay?${params}`,
   };
 }

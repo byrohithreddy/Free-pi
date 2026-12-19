@@ -1,7 +1,7 @@
 // ============================================================
 // Payment Routes — /api/payments*
-// Preserves exact same request/response structure
-// QR code uses external API instead of Node.js qrcode library
+// Supports optional Idempotency-Key header on POST /api/payments
+// and atomic pending->final state transitions with cache invalidation.
 // ============================================================
 
 import { jsonResponse, parseJsonBody, formatTransaction } from '../lib/utils.js';
@@ -12,6 +12,7 @@ import {
 } from '../lib/auth.js';
 import {
   createTransaction,
+  findTransactionByIdempotencyKey,
   findTransactionByTxnIdAndMerchant,
   findPendingTransactionByUtr,
   updateTransaction,
@@ -19,37 +20,38 @@ import {
   incrementMerchantTransactions,
   addMerchantCollected,
 } from '../lib/db.js';
+import { cacheDelete, cacheKeys } from '../lib/cache.js';
+import {
+  cleanString,
+  isValidOrderId,
+  isValidTransactionId,
+  isValidIdempotencyKey,
+} from '../lib/validate.js';
 import { authenticate, apiKeyOrJwtAuth } from '../middleware/auth.js';
 
 export async function handlePayments(request, env, path, method) {
-  // POST /api/payments — Create payment
   if (path === '/api/payments' && method === 'POST') {
     return handleCreatePayment(request, env);
   }
 
-  // GET /api/payments — List payments
   if (path === '/api/payments' && method === 'GET') {
     return handleListPayments(request, env);
   }
 
-  // POST /api/payments/confirm-by-utr — Confirm by UTR
   if (path === '/api/payments/confirm-by-utr' && method === 'POST') {
     return handleConfirmByUtr(request, env);
   }
 
-  // POST /api/payments/:transactionId/confirm
   const confirmMatch = path.match(/^\/api\/payments\/([^/]+)\/confirm$/);
   if (confirmMatch && method === 'POST') {
     return handleConfirmPayment(request, env, confirmMatch[1]);
   }
 
-  // POST /api/payments/:transactionId/reject
   const rejectMatch = path.match(/^\/api\/payments\/([^/]+)\/reject$/);
   if (rejectMatch && method === 'POST') {
     return handleRejectPayment(request, env, rejectMatch[1]);
   }
 
-  // GET /api/payments/:transactionId — Get single payment
   const getMatch = path.match(/^\/api\/payments\/([^/]+)$/);
   if (getMatch && method === 'GET') {
     return handleGetPayment(request, env, getMatch[1]);
@@ -58,25 +60,82 @@ export async function handlePayments(request, env, path, method) {
   return jsonResponse({ error: 'Not found' }, 404);
 }
 
+function buildCreatePaymentResponse(transaction, env, request) {
+  const configured = (env.FRONTEND_URL || '').split(',')[0].trim().replace(/\/+$/, '');
+  const baseUrl = configured || new URL(request.url).origin;
+  const paymentUrl = `${baseUrl}/pay/${transaction.transaction_id}`;
+  return {
+    transactionId: transaction.transaction_id,
+    paymentUrl,
+    redirectUrl: paymentUrl,
+    amount: transaction.amount,
+    orderId: transaction.order_id,
+    description: transaction.description,
+    qrCodeDataUrl: transaction.qr_code_data_url,
+    upiIntentUrl: transaction.upi_intent_url,
+    status: transaction.status,
+  };
+}
+
+async function invalidateTransactionCaches(env, merchantId, transaction) {
+  await cacheDelete(
+    env,
+    cacheKeys.merchantStats(merchantId),
+    transaction?.transaction_id ? cacheKeys.publicPayment(transaction.transaction_id) : null,
+    transaction?.order_id ? cacheKeys.orderStatus(transaction.order_id) : null
+  );
+}
+
 // ---------------------------------------------------------------------------
-// POST /api/payments — Create payment request
+// POST /api/payments — Create payment request (idempotent when key supplied)
 // ---------------------------------------------------------------------------
 async function handleCreatePayment(request, env) {
   const auth = await apiKeyOrJwtAuth(request, env);
   if (auth.error) return auth.error;
   const merchant = auth.merchant;
 
+  const transactionSecret = env?.TRANSACTION_SECRET || env?.JWT_SECRET;
+  if (!transactionSecret) {
+    return jsonResponse(
+      { error: 'Server transaction signing secret is not configured', code: 'SERVER_MISCONFIGURED' },
+      500
+    );
+  }
+
+  const rawIdempotencyKey = request.headers.get('Idempotency-Key');
+  let idempotencyKey = null;
+  if (rawIdempotencyKey) {
+    const trimmedKey = rawIdempotencyKey.trim();
+    if (!isValidIdempotencyKey(trimmedKey)) {
+      return jsonResponse({ error: 'Invalid Idempotency-Key header format', code: 'VALIDATION_ERROR' }, 400);
+    }
+    idempotencyKey = trimmedKey;
+
+    const existing = await findTransactionByIdempotencyKey(env.DB, merchant.id, idempotencyKey);
+    if (existing) {
+      return jsonResponse(buildCreatePaymentResponse(existing, env, request), 200);
+    }
+  }
+
   const body = await parseJsonBody(request);
   if (!body) return jsonResponse({ error: 'Invalid JSON body', code: 'VALIDATION_ERROR' }, 400);
 
   const { amount, orderId, description } = body;
 
-  if (!amount || !orderId) {
+  if (amount === undefined || amount === null || !orderId || typeof orderId !== 'string') {
     return jsonResponse({ error: 'Missing required fields: amount, orderId', code: 'VALIDATION_ERROR' }, 400);
   }
 
-  if (typeof amount !== 'number' || amount < 100 || amount > 10000000) {
-    return jsonResponse({ error: 'Amount must be between 100 and 10000000 paise', code: 'VALIDATION_ERROR' }, 400);
+  const cleanOrderId = cleanString(orderId, 100);
+  if (!isValidOrderId(cleanOrderId)) {
+    return jsonResponse(
+      { error: 'orderId must be 1-100 characters (letters, numbers, _, -, .)', code: 'VALIDATION_ERROR' },
+      400
+    );
+  }
+
+  if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 100 || amount > 10000000) {
+    return jsonResponse({ error: 'Amount must be an integer between 100 and 10000000 paise', code: 'VALIDATION_ERROR' }, 400);
   }
 
   if (!merchant.upi_id || !merchant.business_name) {
@@ -86,81 +145,65 @@ async function handleCreatePayment(request, env) {
     }, 400);
   }
 
+  const cleanDescription = cleanString(description, 250) || null;
   const transactionId = generateTransactionId();
   const timestamp = Date.now();
-  const transactionSecret = env.TRANSACTION_SECRET || env.JWT_SECRET || 'transaction-secret-not-configured';
   let transaction;
-  let upiIntentUrl;
-  let qrCodeDataUrl;
 
   try {
-    if (!env.TRANSACTION_SECRET) {
-      console.error('TRANSACTION_SECRET is not configured for the Worker');
-    }
-
     const transactionHash = await generateTransactionHash(
-      merchant.id, amount, orderId, transactionId, timestamp, transactionSecret
+      merchant.id, amount, cleanOrderId, transactionId, timestamp, transactionSecret
     );
 
     const upiUrls = generateUPIIntentURLs(
-      merchant.upi_id, merchant.business_name, amount, orderId, transactionId
+      merchant.upi_id, merchant.business_name, amount, cleanOrderId, transactionId
     );
-    upiIntentUrl = upiUrls.generic;
-
-    // Use external QR code API instead of Node.js qrcode library
-    qrCodeDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiIntentUrl)}`;
+    const upiIntentUrl = upiUrls.generic;
+    const qrCodeDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiIntentUrl)}`;
 
     transaction = await createTransaction(env.DB, {
       transactionId,
       merchantId: merchant.id,
       amount,
       currency: 'INR',
-      orderId,
-      description: description || null,
+      orderId: cleanOrderId,
+      description: cleanDescription,
       upiIntentUrl,
       qrCodeDataUrl,
       status: 'PENDING',
       transactionHash,
+      idempotencyKey,
     });
 
-    try {
-      await incrementMerchantTransactions(env.DB, merchant.id);
-    } catch (err) {
-      console.error('Failed to increment merchant transaction counter:', err);
-    }
+    await incrementMerchantTransactions(env.DB, merchant.id);
+    await invalidateTransactionCaches(env, merchant.id, transaction);
   } catch (err) {
-    console.error('Create payment failed:', err);
-
     const message = err instanceof Error ? err.message : String(err);
-    const isSchemaError =
-      /no such table|no such column|SQLITE_ERROR|D1_ERROR/i.test(message);
+
+    // Handle concurrent duplicate Idempotency-Key safely
+    if (idempotencyKey && /UNIQUE constraint failed/i.test(message)) {
+      const existing = await findTransactionByIdempotencyKey(env.DB, merchant.id, idempotencyKey);
+      if (existing) {
+        return jsonResponse(buildCreatePaymentResponse(existing, env, request), 200);
+      }
+    }
+
+    console.error('[payments] create failed:', message);
+    const isSchemaError = /no such table|no such column|SQLITE_ERROR|D1_ERROR/i.test(message);
 
     return jsonResponse({
       error: isSchemaError
-        ? 'Payment database is not initialized. Run npm run db:init from the worker folder, then redeploy if needed.'
+        ? 'Payment database is not initialized. Run npm run db:init from the project root.'
         : 'Unable to create payment',
       code: isSchemaError ? 'DATABASE_SETUP_ERROR' : 'PAYMENT_CREATE_FAILED',
     }, 500);
   }
 
-  const baseUrl = env.FRONTEND_URL || '';
-  const paymentUrl = `${baseUrl}/pay/${transactionId}`;
-
-  return jsonResponse({
-    transactionId: transaction.transaction_id,
-    paymentUrl,
-    redirectUrl: paymentUrl,
-    amount: transaction.amount,
-    orderId: transaction.order_id,
-    description: transaction.description,
-    qrCodeDataUrl,
-    upiIntentUrl,
-    status: transaction.status,
-  }, 201);
+  return jsonResponse(buildCreatePaymentResponse(transaction, env, request), 201);
 }
 
 // ---------------------------------------------------------------------------
-// GET /api/payments — List payments
+// GET /api/payments — List payments (bounded pagination)
 // ---------------------------------------------------------------------------
 async function handleListPayments(request, env) {
   const auth = await authenticate(request, env);
@@ -168,10 +211,18 @@ async function handleListPayments(request, env) {
   const merchant = auth.merchant;
 
   const url = new URL(request.url);
-  const status = url.searchParams.get('status') || undefined;
-  const page = parseInt(url.searchParams.get('page') || '1', 10);
-  const limit = parseInt(url.searchParams.get('limit') || '50', 10);
-  const search = url.searchParams.get('search') || undefined;
+  const rawStatus = url.searchParams.get('status') || undefined;
+  const status = rawStatus && ['PENDING', 'CONFIRMED', 'REJECTED'].includes(rawStatus)
+    ? rawStatus
+    : undefined;
+
+  const rawPage = parseInt(url.searchParams.get('page') || '1', 10);
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+
+  const rawLimit = parseInt(url.searchParams.get('limit') || '50', 10);
+  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 500) : 50;
+
+  const search = cleanString(url.searchParams.get('search') || '', 100) || undefined;
 
   const { transactions, total } = await listTransactions(env.DB, merchant.id, {
     status,
@@ -193,6 +244,10 @@ async function handleListPayments(request, env) {
 // GET /api/payments/:transactionId — Get single payment
 // ---------------------------------------------------------------------------
 async function handleGetPayment(request, env, transactionId) {
+  if (!isValidTransactionId(transactionId)) {
+    return jsonResponse({ error: 'Invalid transaction ID', code: 'VALIDATION_ERROR' }, 400);
+  }
+
   const auth = await authenticate(request, env);
   if (auth.error) return auth.error;
   const merchant = auth.merchant;
@@ -206,14 +261,19 @@ async function handleGetPayment(request, env, transactionId) {
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/payments/:transactionId/confirm — Confirm payment
+// POST /api/payments/:transactionId/confirm — Atomic confirm
 // ---------------------------------------------------------------------------
 async function handleConfirmPayment(request, env, transactionId) {
+  if (!isValidTransactionId(transactionId)) {
+    return jsonResponse({ error: 'Invalid transaction ID', code: 'VALIDATION_ERROR' }, 400);
+  }
+
   const auth = await authenticate(request, env);
   if (auth.error) return auth.error;
   const merchant = auth.merchant;
 
   const body = await parseJsonBody(request);
+  if (body === null) return jsonResponse({ error: 'Invalid JSON body', code: 'VALIDATION_ERROR' }, 400);
 
   const transaction = await findTransactionByTxnIdAndMerchant(env.DB, transactionId, merchant.id);
   if (!transaction) {
@@ -224,8 +284,7 @@ async function handleConfirmPayment(request, env, transactionId) {
     return jsonResponse({ error: `Transaction is already ${transaction.status}`, code: 'ALREADY_PROCESSED' }, 400);
   }
 
-  // UTR Matching Logic
-  const merchantUtr = body?.utrNumber;
+  const merchantUtr = cleanString(body?.utrNumber, 22) || undefined;
   const customerUtr = transaction.utr_number;
 
   if (merchantUtr && customerUtr && merchantUtr !== customerUtr) {
@@ -235,20 +294,30 @@ async function handleConfirmPayment(request, env, transactionId) {
     }, 400);
   }
 
-  const updated = await updateTransaction(env.DB, transaction.id, {
-    status: 'CONFIRMED',
-    confirmedAt: new Date().toISOString(),
-    merchantNotes: body?.notes || null,
-    utrNumber: merchantUtr || customerUtr || null,
-  });
+  const updated = await updateTransaction(
+    env.DB,
+    transaction.id,
+    {
+      status: 'CONFIRMED',
+      confirmedAt: new Date().toISOString(),
+      merchantNotes: cleanString(body?.notes, 500) || null,
+      utrNumber: merchantUtr || customerUtr || null,
+    },
+    true
+  );
+
+  if (!updated) {
+    return jsonResponse({ error: 'Transaction has already been processed', code: 'ALREADY_PROCESSED' }, 409);
+  }
 
   await addMerchantCollected(env.DB, merchant.id, transaction.amount);
+  await invalidateTransactionCaches(env, merchant.id, updated);
 
   return jsonResponse(formatTransaction(updated));
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/payments/confirm-by-utr — Confirm by UTR match
+// POST /api/payments/confirm-by-utr — Atomic confirm by UTR match
 // ---------------------------------------------------------------------------
 async function handleConfirmByUtr(request, env) {
   const auth = await authenticate(request, env);
@@ -256,9 +325,9 @@ async function handleConfirmByUtr(request, env) {
   const merchant = auth.merchant;
 
   const body = await parseJsonBody(request);
-  const { utrNumber } = body || {};
+  const utrNumber = cleanString(body?.utrNumber, 22);
 
-  if (!utrNumber || typeof utrNumber !== 'string') {
+  if (!utrNumber) {
     return jsonResponse({ error: 'UTR number is required' }, 400);
   }
 
@@ -270,13 +339,23 @@ async function handleConfirmByUtr(request, env) {
     }, 404);
   }
 
-  const updated = await updateTransaction(env.DB, transaction.id, {
-    status: 'CONFIRMED',
-    confirmedAt: new Date().toISOString(),
-    merchantNotes: 'Automatically confirmed via UTR match',
-  });
+  const updated = await updateTransaction(
+    env.DB,
+    transaction.id,
+    {
+      status: 'CONFIRMED',
+      confirmedAt: new Date().toISOString(),
+      merchantNotes: 'Automatically confirmed via UTR match',
+    },
+    true
+  );
+
+  if (!updated) {
+    return jsonResponse({ error: 'Transaction has already been processed', code: 'ALREADY_PROCESSED' }, 409);
+  }
 
   await addMerchantCollected(env.DB, merchant.id, transaction.amount);
+  await invalidateTransactionCaches(env, merchant.id, updated);
 
   return jsonResponse({
     message: 'Payment automatically confirmed via UTR match!',
@@ -285,14 +364,19 @@ async function handleConfirmByUtr(request, env) {
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/payments/:transactionId/reject — Reject payment
+// POST /api/payments/:transactionId/reject — Atomic reject
 // ---------------------------------------------------------------------------
 async function handleRejectPayment(request, env, transactionId) {
+  if (!isValidTransactionId(transactionId)) {
+    return jsonResponse({ error: 'Invalid transaction ID', code: 'VALIDATION_ERROR' }, 400);
+  }
+
   const auth = await authenticate(request, env);
   if (auth.error) return auth.error;
   const merchant = auth.merchant;
 
   const body = await parseJsonBody(request);
+  if (body === null) return jsonResponse({ error: 'Invalid JSON body', code: 'VALIDATION_ERROR' }, 400);
 
   const transaction = await findTransactionByTxnIdAndMerchant(env.DB, transactionId, merchant.id);
   if (!transaction) {
@@ -303,10 +387,21 @@ async function handleRejectPayment(request, env, transactionId) {
     return jsonResponse({ error: `Transaction is already ${transaction.status}`, code: 'ALREADY_PROCESSED' }, 400);
   }
 
-  const updated = await updateTransaction(env.DB, transaction.id, {
-    status: 'REJECTED',
-    merchantNotes: body?.notes || null,
-  });
+  const updated = await updateTransaction(
+    env.DB,
+    transaction.id,
+    {
+      status: 'REJECTED',
+      merchantNotes: cleanString(body?.notes, 500) || null,
+    },
+    true
+  );
+
+  if (!updated) {
+    return jsonResponse({ error: 'Transaction has already been processed', code: 'ALREADY_PROCESSED' }, 409);
+  }
+
+  await invalidateTransactionCaches(env, merchant.id, updated);
 
   return jsonResponse(formatTransaction(updated));
 }

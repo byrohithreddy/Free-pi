@@ -1,12 +1,15 @@
 // ============================================================
-// D1 Database helper — replaces Drizzle ORM with raw D1 SQL
+// D1 Database helper — parameterized SQLite/D1 queries
 // ============================================================
-
-// All queries use ? placeholders (SQLite/D1 style)
 
 // ---------------------------------------------------------------------------
 // Merchants
 // ---------------------------------------------------------------------------
+
+export async function pingDatabase(db) {
+  const row = await db.prepare('SELECT 1 as ok').first();
+  return row?.ok === 1;
+}
 
 export async function findMerchantByEmail(db, email) {
   const result = await db.prepare('SELECT * FROM merchants WHERE email = ?').bind(email).first();
@@ -18,14 +21,12 @@ export async function findMerchantById(db, id) {
   return result || null;
 }
 
-export async function findMerchantByPublicKey(db, publicKey) {
-  const result = await db.prepare('SELECT * FROM merchants WHERE api_key_public = ?').bind(publicKey).first();
+export async function findMerchantByApiKeyHash(db, apiKeySecretHash) {
+  const result = await db
+    .prepare('SELECT * FROM merchants WHERE api_key_secret_hash = ?')
+    .bind(apiKeySecretHash)
+    .first();
   return result || null;
-}
-
-export async function getAllMerchants(db) {
-  const result = await db.prepare('SELECT * FROM merchants').all();
-  return result.results || [];
 }
 
 export async function createMerchant(db, data) {
@@ -54,15 +55,12 @@ export async function updateMerchant(db, id, updates) {
   if (updates.passwordHash !== undefined) { sets.push('password_hash = ?'); values.push(updates.passwordHash); }
   if (updates.apiKeyPublic !== undefined) { sets.push('api_key_public = ?'); values.push(updates.apiKeyPublic); }
   if (updates.apiKeySecretHash !== undefined) { sets.push('api_key_secret_hash = ?'); values.push(updates.apiKeySecretHash); }
-  if (updates.totalTransactions !== undefined) { sets.push('total_transactions = ?'); values.push(updates.totalTransactions); }
-  if (updates.totalCollected !== undefined) { sets.push('total_collected = ?'); values.push(updates.totalCollected); }
 
   sets.push("updated_at = datetime('now')");
   values.push(id);
 
   const sql = `UPDATE merchants SET ${sets.join(', ')} WHERE id = ? RETURNING *`;
-  const result = await db.prepare(sql).bind(...values).first();
-  return result;
+  return db.prepare(sql).bind(...values).first();
 }
 
 export async function incrementMerchantTransactions(db, id) {
@@ -81,56 +79,37 @@ export async function addMerchantCollected(db, id, amount) {
 // Transactions
 // ---------------------------------------------------------------------------
 
-export async function createTransaction(db, data) {
-  try {
-    const result = await db.prepare(`
-      INSERT INTO transactions (
-        transaction_id, merchant_id, amount, currency, order_id, description,
-        customer_name, customer_email, upi_intent_url,
-        qr_code_data_url, status, transaction_hash
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      RETURNING *
-    `).bind(
-      data.transactionId,
-      data.merchantId,
-      data.amount,
-      data.currency || 'INR',
-      data.orderId,
-      data.description || null,
-      data.customerName || null,
-      data.customerEmail || null,
-      data.upiIntentUrl,
-      data.qrCodeDataUrl,
-      data.status || 'PENDING',
-      data.transactionHash,
-    ).first();
-    return result;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (!/no such column: transaction_hash/i.test(message)) throw err;
+export async function findTransactionByIdempotencyKey(db, merchantId, idempotencyKey) {
+  const result = await db
+    .prepare('SELECT * FROM transactions WHERE merchant_id = ? AND idempotency_key = ? LIMIT 1')
+    .bind(merchantId, idempotencyKey)
+    .first();
+  return result || null;
+}
 
-    const result = await db.prepare(`
-      INSERT INTO transactions (
-        transaction_id, merchant_id, amount, currency, order_id, description,
-        customer_name, customer_email, upi_intent_url,
-        qr_code_data_url, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      RETURNING *
-    `).bind(
-      data.transactionId,
-      data.merchantId,
-      data.amount,
-      data.currency || 'INR',
-      data.orderId,
-      data.description || null,
-      data.customerName || null,
-      data.customerEmail || null,
-      data.upiIntentUrl,
-      data.qrCodeDataUrl,
-      data.status || 'PENDING',
-    ).first();
-    return result;
-  }
+export async function createTransaction(db, data) {
+  return db.prepare(`
+    INSERT INTO transactions (
+      transaction_id, merchant_id, amount, currency, order_id, description,
+      customer_name, customer_email, upi_intent_url,
+      qr_code_data_url, status, transaction_hash, idempotency_key
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    RETURNING *
+  `).bind(
+    data.transactionId,
+    data.merchantId,
+    data.amount,
+    data.currency || 'INR',
+    data.orderId,
+    data.description || null,
+    data.customerName || null,
+    data.customerEmail || null,
+    data.upiIntentUrl,
+    data.qrCodeDataUrl,
+    data.status || 'PENDING',
+    data.transactionHash,
+    data.idempotencyKey || null,
+  ).first();
 }
 
 export async function findTransactionByTxnId(db, transactionId) {
@@ -152,7 +131,7 @@ export async function findPendingTransactionByUtr(db, merchantId, utrNumber) {
   return result || null;
 }
 
-export async function updateTransaction(db, id, updates) {
+export async function updateTransaction(db, id, updates, requirePending = false) {
   const sets = [];
   const values = [];
 
@@ -166,40 +145,35 @@ export async function updateTransaction(db, id, updates) {
   sets.push("updated_at = datetime('now')");
   values.push(id);
 
-  const sql = `UPDATE transactions SET ${sets.join(', ')} WHERE id = ? RETURNING *`;
+  const guard = requirePending ? " AND status = 'PENDING'" : '';
+  const sql = `UPDATE transactions SET ${sets.join(', ')} WHERE id = ?${guard} RETURNING *`;
   const result = await db.prepare(sql).bind(...values).first();
-  return result;
+  return result || null;
 }
 
 export async function listTransactions(db, merchantId, { status, search, page = 1, limit = 50 }) {
-  let whereClauses = ['merchant_id = ?'];
-  let countClauses = ['merchant_id = ?'];
-  let params = [merchantId];
-  let countParams = [merchantId];
+  const whereClauses = ['merchant_id = ?'];
+  const params = [merchantId];
 
   if (status) {
     whereClauses.push('status = ?');
-    countClauses.push('status = ?');
     params.push(status);
-    countParams.push(status);
   }
 
   if (search) {
     const searchPattern = `%${search}%`;
     whereClauses.push('(transaction_id LIKE ? OR customer_name LIKE ? OR customer_email LIKE ? OR order_id LIKE ? OR utr_number LIKE ?)');
-    countClauses.push('(transaction_id LIKE ? OR customer_name LIKE ? OR customer_email LIKE ? OR order_id LIKE ? OR utr_number LIKE ?)');
     params.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
-    countParams.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
   }
 
   const whereStr = whereClauses.join(' AND ');
+  const countParams = [...params];
   const offset = (page - 1) * limit;
-
-  params.push(limit, offset);
+  const queryParams = [...params, limit, offset];
 
   const [transactions, countResult] = await Promise.all([
     db.prepare(`SELECT * FROM transactions WHERE ${whereStr} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
-      .bind(...params).all(),
+      .bind(...queryParams).all(),
     db.prepare(`SELECT COUNT(*) as total FROM transactions WHERE ${whereStr}`)
       .bind(...countParams).first(),
   ]);
@@ -218,104 +192,72 @@ export async function findTransactionByOrderId(db, orderId) {
 }
 
 // ---------------------------------------------------------------------------
-// Merchant Stats queries
+// Merchant Stats queries (single-pass conditional aggregation for D1 efficiency)
 // ---------------------------------------------------------------------------
 
 export async function getMerchantStats(db, merchantId) {
   const now = new Date();
-  
   const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
+  startOfToday.setUTCHours(0, 0, 0, 0);
   const todayStr = startOfToday.toISOString();
 
-  // For monthly growth
-  const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const thisMonthStr = startOfThisMonth.toISOString();
-
-  const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const lastMonthStr = startOfLastMonth.toISOString();
-
-  const [
-    pendingResult, 
-    confirmedTodayResult, 
-    rejectedResult, 
-    allConfirmedResult, 
-    totalCountResult, 
-    thisMonthResult,
-    lastMonthResult,
-    recentTxns
-  ] = await Promise.all([
-      db.prepare("SELECT COUNT(*) as value FROM transactions WHERE merchant_id = ? AND status = 'PENDING'")
-        .bind(merchantId).first(),
-      db.prepare("SELECT COUNT(*) as value FROM transactions WHERE merchant_id = ? AND status = 'CONFIRMED' AND confirmed_at >= ?")
-        .bind(merchantId, todayStr).first(),
-      db.prepare("SELECT COUNT(*) as value FROM transactions WHERE merchant_id = ? AND status = 'REJECTED'")
-        .bind(merchantId).first(),
-      db.prepare("SELECT COALESCE(SUM(amount), 0) as value FROM transactions WHERE merchant_id = ? AND status = 'CONFIRMED'")
-        .bind(merchantId).first(),
-      db.prepare('SELECT COUNT(*) as value FROM transactions WHERE merchant_id = ?')
-        .bind(merchantId).first(),
-      db.prepare("SELECT COALESCE(SUM(amount), 0) as value FROM transactions WHERE merchant_id = ? AND status = 'CONFIRMED' AND confirmed_at >= ?")
-        .bind(merchantId, thisMonthStr).first(),
-      db.prepare("SELECT COALESCE(SUM(amount), 0) as value FROM transactions WHERE merchant_id = ? AND status = 'CONFIRMED' AND confirmed_at >= ? AND confirmed_at < ?")
-        .bind(merchantId, lastMonthStr, thisMonthStr).first(),
-      db.prepare('SELECT * FROM transactions WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 5')
-        .bind(merchantId).all(),
-    ]);
-
-  const thisMonthCollected = thisMonthResult?.value || 0;
-  const lastMonthCollected = lastMonthResult?.value || 0;
-  
-  let collectionGrowth = 0;
-  if (lastMonthCollected > 0) {
-    collectionGrowth = ((thisMonthCollected - lastMonthCollected) / lastMonthCollected) * 100;
-  } else if (thisMonthCollected > 0) {
-    collectionGrowth = 100;
-  }
+  const [summary, recentTxns] = await Promise.all([
+    db.prepare(`
+      SELECT
+        COUNT(*) as total_transactions,
+        COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0) as pending_count,
+        COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) as confirmed_count,
+        COALESCE(SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END), 0) as rejected_count,
+        COALESCE(SUM(CASE WHEN status = 'CONFIRMED' AND confirmed_at >= ? THEN 1 ELSE 0 END), 0) as confirmed_today,
+        COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN amount ELSE 0 END), 0) as total_collected
+      FROM transactions
+      WHERE merchant_id = ?
+    `).bind(todayStr, merchantId).first(),
+    db.prepare('SELECT * FROM transactions WHERE merchant_id = ? ORDER BY created_at DESC LIMIT 5')
+      .bind(merchantId).all(),
+  ]);
 
   return {
-    pendingCount: pendingResult?.value || 0,
-    confirmedToday: confirmedTodayResult?.value || 0,
-    rejectedCount: rejectedResult?.value || 0,
-    totalCollected: allConfirmedResult?.value || 0,
-    totalTransactions: totalCountResult?.value || 0,
-    collectionGrowth,
-    thisMonthCollected,
-    lastMonthCollected,
+    pendingCount: summary?.pending_count || 0,
+    confirmedCount: summary?.confirmed_count || 0,
+    confirmedToday: summary?.confirmed_today || 0,
+    rejectedCount: summary?.rejected_count || 0,
+    totalCollected: summary?.total_collected || 0,
+    totalTransactions: summary?.total_transactions || 0,
     recentTransactions: recentTxns?.results || [],
   };
 }
 
 export async function getSystemGrowthStats(db) {
   const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
+  startOfToday.setUTCHours(0, 0, 0, 0);
   const todayStr = startOfToday.toISOString();
 
   const [
-    merchantCount,
-    transactionCount,
-    totalAmount,
-    confirmedAmount,
-    pendingCount,
-    confirmedCount,
-    rejectedCount,
-    todayTransactions,
-    todayAmount,
-    todayMerchants,
+    merchantSummary,
+    txnSummary,
     dailyGrowth,
     topMerchants,
     recentTransactions,
   ] = await Promise.all([
-    db.prepare('SELECT COUNT(*) as value FROM merchants').first(),
-    db.prepare('SELECT COUNT(*) as value FROM transactions').first(),
-    db.prepare('SELECT COALESCE(SUM(amount), 0) as value FROM transactions').first(),
-    db.prepare("SELECT COALESCE(SUM(amount), 0) as value FROM transactions WHERE status = 'CONFIRMED'").first(),
-    db.prepare("SELECT COUNT(*) as value FROM transactions WHERE status = 'PENDING'").first(),
-    db.prepare("SELECT COUNT(*) as value FROM transactions WHERE status = 'CONFIRMED'").first(),
-    db.prepare("SELECT COUNT(*) as value FROM transactions WHERE status = 'REJECTED'").first(),
-    db.prepare('SELECT COUNT(*) as value FROM transactions WHERE created_at >= ?').bind(todayStr).first(),
-    db.prepare('SELECT COALESCE(SUM(amount), 0) as value FROM transactions WHERE created_at >= ?').bind(todayStr).first(),
-    db.prepare('SELECT COUNT(*) as value FROM merchants WHERE created_at >= ?').bind(todayStr).first(),
+    db.prepare(`
+      SELECT
+        COUNT(*) as total_merchants,
+        COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as today_merchants
+      FROM merchants
+    `).bind(todayStr).first(),
+    db.prepare(`
+      SELECT
+        COUNT(*) as total_transactions,
+        COALESCE(SUM(amount), 0) as total_amount,
+        COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN amount ELSE 0 END), 0) as confirmed_amount,
+        COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0) as pending_count,
+        COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) as confirmed_count,
+        COALESCE(SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END), 0) as rejected_count,
+        COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as today_transactions,
+        COALESCE(SUM(CASE WHEN created_at >= ? THEN amount ELSE 0 END), 0) as today_amount
+      FROM transactions
+    `).bind(todayStr, todayStr).first(),
     db.prepare(`
       SELECT
         date(created_at) as date,
@@ -353,21 +295,22 @@ export async function getSystemGrowthStats(db) {
     `).all(),
   ]);
 
-  const totalTransactions = transactionCount?.value || 0;
-  const confirmedTransactions = confirmedCount?.value || 0;
+  const totalTransactions = txnSummary?.total_transactions || 0;
+  const totalAmount = txnSummary?.total_amount || 0;
+  const confirmedTransactions = txnSummary?.confirmed_count || 0;
 
   return {
-    totalMerchants: merchantCount?.value || 0,
+    totalMerchants: merchantSummary?.total_merchants || 0,
     totalTransactions,
-    totalAmount: totalAmount?.value || 0,
-    confirmedAmount: confirmedAmount?.value || 0,
-    pendingTransactions: pendingCount?.value || 0,
+    totalAmount,
+    confirmedAmount: txnSummary?.confirmed_amount || 0,
+    pendingTransactions: txnSummary?.pending_count || 0,
     confirmedTransactions,
-    rejectedTransactions: rejectedCount?.value || 0,
-    todayTransactions: todayTransactions?.value || 0,
-    todayAmount: todayAmount?.value || 0,
-    todayMerchants: todayMerchants?.value || 0,
-    averageTransactionAmount: totalTransactions > 0 ? Math.round((totalAmount?.value || 0) / totalTransactions) : 0,
+    rejectedTransactions: txnSummary?.rejected_count || 0,
+    todayTransactions: txnSummary?.today_transactions || 0,
+    todayAmount: txnSummary?.today_amount || 0,
+    todayMerchants: merchantSummary?.today_merchants || 0,
+    averageTransactionAmount: totalTransactions > 0 ? Math.round(totalAmount / totalTransactions) : 0,
     successRate: totalTransactions > 0 ? Math.round((confirmedTransactions / totalTransactions) * 1000) / 10 : 0,
     dailyGrowth: (dailyGrowth?.results || []).map((day) => ({
       date: day.date,

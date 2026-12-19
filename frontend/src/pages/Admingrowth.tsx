@@ -194,6 +194,7 @@ export default function Admingrowth() {
     enabled: !!authHeader,
     retry: false,
     refetchInterval: authHeader ? 30000 : false,
+    refetchIntervalInBackground: false,
   });
 
   const statusData = useMemo(() => {

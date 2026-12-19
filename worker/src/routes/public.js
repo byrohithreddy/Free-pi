@@ -1,7 +1,7 @@
 // ============================================================
 // Public Routes — /api/public/*
-// No authentication required
-// Preserves exact same request/response structure
+// No authentication required; hot checkout GET is cached for 3s
+// and invalidated immediately on every write.
 // ============================================================
 
 import { jsonResponse, parseJsonBody } from '../lib/utils.js';
@@ -10,21 +10,26 @@ import {
   updateTransaction,
   findMerchantById,
 } from '../lib/db.js';
+import { cacheGet, cacheSet, cacheDelete, cacheKeys } from '../lib/cache.js';
+import {
+  cleanString,
+  isValidCustomerName,
+  isValidEmail,
+  isValidTransactionId,
+  isValidUtr,
+} from '../lib/validate.js';
 
 export async function handlePublic(request, env, path, method) {
-  // POST /api/public/payment/:transactionId/customer
   const customerMatch = path.match(/^\/api\/public\/payment\/([^/]+)\/customer$/);
   if (customerMatch && method === 'POST') {
     return handleSaveCustomerDetails(request, env, customerMatch[1]);
   }
 
-  // POST /api/public/payment/:transactionId/utr
   const utrMatch = path.match(/^\/api\/public\/payment\/([^/]+)\/utr$/);
   if (utrMatch && method === 'POST') {
     return handleSubmitUtr(request, env, utrMatch[1]);
   }
 
-  // GET /api/public/payment/:transactionId
   const getMatch = path.match(/^\/api\/public\/payment\/([^/]+)$/);
   if (getMatch && method === 'GET') {
     return handleGetPublicPayment(request, env, getMatch[1]);
@@ -34,28 +39,23 @@ export async function handlePublic(request, env, path, method) {
 }
 
 function validateCustomerDetails(body) {
-  const customerName = body?.customerName;
-  const customerEmail = body?.customerEmail;
+  const customerName = cleanString(body?.customerName, 100);
+  const customerEmail = cleanString(body?.customerEmail, 254);
 
-  if (!customerName || typeof customerName !== 'string') {
+  if (!customerName) {
     return { error: 'Customer name is required.' };
   }
-
-  const trimmedName = customerName.trim();
-  if (trimmedName.length < 2 || trimmedName.length > 100 || !/^[A-Za-z ]+$/.test(trimmedName)) {
+  if (!isValidCustomerName(customerName)) {
     return { error: 'Invalid customer name. Use 2-100 letters and spaces only.' };
   }
-
-  if (!customerEmail || typeof customerEmail !== 'string') {
+  if (!customerEmail) {
     return { error: 'Customer email is required.' };
   }
-
-  const trimmedEmail = customerEmail.trim();
-  if (trimmedEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+  if (!isValidEmail(customerEmail)) {
     return { error: 'Invalid customer email address.' };
   }
 
-  return { customerName: trimmedName, customerEmail: trimmedEmail };
+  return { customerName, customerEmail };
 }
 
 async function findPendingPublicTransaction(db, transactionId) {
@@ -75,7 +75,7 @@ async function findPendingPublicTransaction(db, transactionId) {
 // POST /api/public/payment/:transactionId/customer — Save customer details
 // ---------------------------------------------------------------------------
 async function handleSaveCustomerDetails(request, env, transactionId) {
-  if (typeof transactionId !== 'string') {
+  if (!isValidTransactionId(transactionId)) {
     return jsonResponse({ error: 'Invalid transaction ID' }, 400);
   }
 
@@ -88,10 +88,25 @@ async function handleSaveCustomerDetails(request, env, transactionId) {
   const lookup = await findPendingPublicTransaction(env.DB, transactionId);
   if (lookup.error) return lookup.error;
 
-  await updateTransaction(env.DB, lookup.transaction.id, {
-    customerName: validated.customerName,
-    customerEmail: validated.customerEmail,
-  });
+  const updated = await updateTransaction(
+    env.DB,
+    lookup.transaction.id,
+    {
+      customerName: validated.customerName,
+      customerEmail: validated.customerEmail,
+    },
+    true
+  );
+
+  if (!updated) {
+    return jsonResponse({ error: 'This payment has already been processed.', code: 'ALREADY_PROCESSED' }, 409);
+  }
+
+  await cacheDelete(
+    env,
+    cacheKeys.publicPayment(transactionId),
+    cacheKeys.merchantStats(lookup.transaction.merchant_id)
+  );
 
   return jsonResponse({
     message: 'Customer details saved successfully.',
@@ -104,17 +119,17 @@ async function handleSaveCustomerDetails(request, env, transactionId) {
 // POST /api/public/payment/:transactionId/utr — Submit UTR proof
 // ---------------------------------------------------------------------------
 async function handleSubmitUtr(request, env, transactionId) {
-  if (typeof transactionId !== 'string') {
+  if (!isValidTransactionId(transactionId)) {
     return jsonResponse({ error: 'Invalid transaction ID' }, 400);
   }
 
   const body = await parseJsonBody(request);
   if (!body) return jsonResponse({ error: 'Invalid JSON body', code: 'VALIDATION_ERROR' }, 400);
 
-  const raw = body?.utrNumber;
+  const utrNumber = cleanString(body?.utrNumber, 22);
   const validated = validateCustomerDetails(body);
 
-  if (!raw || typeof raw !== 'string' || raw.length < 6 || raw.length > 22 || !/^[a-zA-Z0-9]+$/.test(raw)) {
+  if (!isValidUtr(utrNumber)) {
     return jsonResponse({ error: 'Invalid UTR number. Must be 6-22 alphanumeric characters.' }, 400);
   }
 
@@ -123,19 +138,42 @@ async function handleSubmitUtr(request, env, transactionId) {
   const lookup = await findPendingPublicTransaction(env.DB, transactionId);
   if (lookup.error) return lookup.error;
 
-  await updateTransaction(env.DB, lookup.transaction.id, {
-    utrNumber: raw,
-    customerName: validated.customerName,
-    customerEmail: validated.customerEmail,
-  });
+  const updated = await updateTransaction(
+    env.DB,
+    lookup.transaction.id,
+    {
+      utrNumber,
+      customerName: validated.customerName,
+      customerEmail: validated.customerEmail,
+    },
+    true
+  );
+
+  if (!updated) {
+    return jsonResponse({ error: 'This payment has already been processed.', code: 'ALREADY_PROCESSED' }, 409);
+  }
+
+  await cacheDelete(
+    env,
+    cacheKeys.publicPayment(transactionId),
+    cacheKeys.merchantStats(lookup.transaction.merchant_id)
+  );
 
   return jsonResponse({ message: 'Payment proof submitted successfully. The merchant will verify and confirm shortly.' });
 }
 
 // ---------------------------------------------------------------------------
-// GET /api/public/payment/:transactionId — Get public payment details
+// GET /api/public/payment/:transactionId — Cached 3s to absorb polling spikes
 // ---------------------------------------------------------------------------
 async function handleGetPublicPayment(request, env, transactionId) {
+  if (!isValidTransactionId(transactionId)) {
+    return jsonResponse({ error: 'Invalid transaction ID', code: 'VALIDATION_ERROR' }, 400);
+  }
+
+  const key = cacheKeys.publicPayment(transactionId);
+  const cached = await cacheGet(env, key);
+  if (cached) return jsonResponse(cached);
+
   const transaction = await findTransactionByTxnId(env.DB, transactionId);
   if (!transaction) {
     return jsonResponse({ error: 'Transaction not found', code: 'NOT_FOUND' }, 404);
@@ -143,7 +181,7 @@ async function handleGetPublicPayment(request, env, transactionId) {
 
   const merchant = await findMerchantById(env.DB, transaction.merchant_id);
 
-  return jsonResponse({
+  const payload = {
     transactionId: transaction.transaction_id,
     amount: Number(transaction.amount),
     currency: transaction.currency,
@@ -158,5 +196,8 @@ async function handleGetPublicPayment(request, env, transactionId) {
     customerEmail: transaction.customer_email,
     createdAt: transaction.created_at,
     updatedAt: transaction.updated_at,
-  });
+  };
+
+  await cacheSet(env, key, payload, 3);
+  return jsonResponse(payload);
 }

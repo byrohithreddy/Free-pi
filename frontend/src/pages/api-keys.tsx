@@ -244,7 +244,7 @@ export default function ApiKeys() {
           <CardContent className="space-y-4 p-5">
             <div className="relative group">
               <pre className="p-4 rounded-xl bg-muted/50 text-foreground font-mono text-xs overflow-x-auto border border-border">
-{`curl -X POST https://api.free-pi.pages.dev/api/payments \\
+{`curl -X POST ${(import.meta.env.VITE_API_URL?.replace(/\/+$/, "") || (typeof window !== "undefined" ? window.location.origin : "https://your-api-domain"))}/api/payments \\
   -H "Content-Type: application/json" \\
   -H "X-API-Key: sk_live_your_secret_key" \\
   -d '{
@@ -260,7 +260,7 @@ export default function ApiKeys() {
               <pre className="p-4 rounded-xl bg-muted/50 text-foreground font-mono text-xs overflow-x-auto border border-border">
 {`{
   "transactionId": "TXN_20261017_89AB12CD",
-  "paymentUrl": "https://free-pi.pages.dev/pay/TXN_20261017_89AB12CD",
+  "paymentUrl": "${typeof window !== "undefined" ? window.location.origin : "https://your-frontend-domain"}/pay/TXN_20261017_89AB12CD",
   "amount": 49900,
   "orderId": "ORD-98214",
   "status": "PENDING"

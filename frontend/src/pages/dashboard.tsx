@@ -108,7 +108,8 @@ export default function Dashboard() {
   const { data: stats, isLoading: statsLoading, isFetching } = useGetMerchantStats({
     query: {
       queryKey: getGetMerchantStatsQueryKey(),
-      refetchInterval: 10000,
+      refetchInterval: 15000,
+      refetchIntervalInBackground: false,
     }
   });
 

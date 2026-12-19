@@ -1,0 +1,22 @@
+{
+  "name": "free-pi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "node server.js",
+    "build": "npm run build --workspace=@workspace/upi-dashboard",
+    "start": "NODE_ENV=production node server.js",
+    "lint": "node --check server.js && node --check worker/src/index.js && node --check worker/src/lib/auth.js && node --check worker/src/lib/cache.js && node --check worker/src/lib/db.js && node --check worker/src/lib/rateLimit.js && node --check worker/src/lib/utils.js && node --check worker/src/lib/validate.js && node --check worker/src/middleware/auth.js && node --check worker/src/routes/auth.js && node --check worker/src/routes/merchant.js && node --check worker/src/routes/payments.js && node --check worker/src/routes/public.js && node --check worker/src/routes/statusChecker.js",
+    "cf:dev": "npm run build && npx wrangler dev",
+    "cf:deploy": "npm run build && npx wrangler deploy",
+    "db:init": "npx wrangler d1 execute upi-payments --remote --file=./worker/schema.sql",
+    "db:verify": "npx wrangler d1 execute upi-payments --remote --command=\"SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;\""
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

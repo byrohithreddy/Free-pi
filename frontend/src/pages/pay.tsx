@@ -247,7 +247,8 @@ export default function Pay() {
       enabled: !!params.transactionId,
       queryKey: params.transactionId ? getGetPublicPaymentQueryKey(params.transactionId) : ["none"],
       retry: 1,
-      refetchInterval: (query) => (query.state.data?.status === "PENDING" ? 4000 : false),
+      refetchInterval: (query) => (query.state.data?.status === "PENDING" ? 6000 : false),
+      refetchIntervalInBackground: false,
     },
   });
 
