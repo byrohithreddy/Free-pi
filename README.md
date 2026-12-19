@@ -6,13 +6,13 @@
 
 **Developer-First UPI Payment Requests, Hosted Checkout & Merchant Verification Workflow**
 
-[![Platform](https://img.shields.io/badge/Platform-Cloudflare%20Workers-f38020?style=flat-square&logo=cloudflare)](https://workers.cloudflare.com/)
+[![Platform](https://img.shields.io/badge/Platform-Cloudflare%20Workers%20%2B%20Static%20Assets-f38020?style=flat-square&logo=cloudflare)](https://developers.cloudflare.com/workers/static-assets/)
 [![Frontend](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript-3178c6?style=flat-square&logo=react)](https://react.dev/)
 [![Build](https://img.shields.io/badge/Build-Vite-646cff?style=flat-square&logo=vite)](https://vite.dev/)
 [![Database](https://img.shields.io/badge/Database-Cloudflare%20D1-faad3f?style=flat-square&logo=cloudflare)](https://developers.cloudflare.com/d1/)
 [![License](https://img.shields.io/badge/License-Proprietary%20%2F%20All%20Rights%20Reserved-crimson?style=flat-square)](#-license--intellectual-property)
 
-[Live Application](https://free-pi.pages.dev) • [API Endpoint](https://api.free-pi.pages.dev) • [Overview](#-overview) • [Architecture](#-system-architecture) • [Features](#-key-capabilities) • [API Surface](#-api-surface) • [Security](#-security--operational-boundaries) • [License](#-license--intellectual-property)
+[Overview](#-overview) • [Architecture](#-system-architecture) • [Quick Start](#-quick-start) • [Features](#-key-capabilities) • [API Surface](#-api-surface) • [Security](#-security--operational-boundaries) • [Deployment](CLOUDFLARE_DEPLOY.md) • [License](#-license--intellectual-property)
 
 </div>
 
@@ -20,11 +20,11 @@
 
 ## 📌 Overview
 
-**Free Pi** is a developer-oriented UPI payment-request and merchant operations platform. It combines a merchant dashboard, a hosted customer payment page, and a JSON API so applications can create payment requests without implementing the entire customer-facing workflow themselves.
+**Free Pi** is a developer-oriented UPI payment-request and merchant operations platform. It combines a merchant dashboard, a live **API Playground**, a hosted customer payment page, and a JSON API so applications can create payment requests without implementing the entire customer-facing workflow themselves.
 
 Free Pi generates UPI intent instructions and QR-code URLs, captures customer details and customer-submitted UTR references, and gives merchants a place to review, confirm, or reject requests. The dashboard also provides transaction search, status filtering, analytics, profile management, and API credential controls.
 
-The application is built around a serverless architecture using **React, TypeScript, Vite, Cloudflare Workers, and Cloudflare D1**.
+The application deploys as a **single unified Cloudflare Worker with Static Assets**, serving the React/Vite frontend directly from Cloudflare's edge CDN and running `/api/*` routes in the same Worker backed by **Cloudflare D1**.
 
 > **Important payment boundary:** Free Pi is a payment-request and tracking tool, not a bank or payment processor. The current workflow does not independently verify bank settlement or query a UPI provider. A customer-submitted UTR is not proof that funds have reached the merchant. Merchants must independently verify the transfer before fulfilling an order.
 
@@ -32,58 +32,115 @@ The application is built around a serverless architecture using **React, TypeScr
 
 ## 🏛️ System Architecture
 
-Free Pi uses a browser-based merchant interface connected to a Cloudflare Worker API, with Cloudflare D1 providing relational persistence.
+Free Pi uses a unified Cloudflare Worker deployment (`wrangler.toml` at the project root) with code neatly organized into `frontend/` and `worker/`.
 
 ```text
-                    ┌─────────────────────────────────────┐
-                    │         Free Pi Web Client          │
-                    │      React + TypeScript + Vite      │
-                    └──────────────────┬──────────────────┘
-                                       │ HTTPS / JSON
-                                       ▼
-                    ┌─────────────────────────────────────┐
-                    │       Cloudflare Worker API         │
-                    │ Routing · Authentication · Logic   │
-                    └──────────────────┬──────────────────┘
-                                       │ D1 binding
-                                       ▼
-                    ┌─────────────────────────────────────┐
-                    │          Cloudflare D1              │
-                    │   Merchants · Transactions · Indexes│
-                    └─────────────────────────────────────┘
+                    ┌──────────────────────────────────────────┐
+                    │       Cloudflare Edge (Single Origin)    │
+                    │                                          │
+                    │  /* (pages & assets)                     │
+                    │   └──► Static Assets (frontend/dist)     │
+                    │         React + TypeScript + Vite SPA    │
+                    │                                          │
+                    │  /api/* (run_worker_first)               │
+                    │   └──► Cloudflare Worker (worker/src/)   │
+                    │         Rate Limit · Auth · Cache · API  │
+                    └────────────────────┬─────────────────────┘
+                                         │
+                        ┌────────────────┴────────────────┐
+                        ▼                                 ▼
+              ┌──────────────────┐              ┌──────────────────┐
+              │  Cloudflare D1   │              │  Optional KV /   │
+              │  SQLite Schema   │              │  Rate Limiter    │
+              └──────────────────┘              └──────────────────┘
 
-       Hosted customer payment page
-                    │
-                    ├── UPI intent URL ──► Customer's UPI application
-                    │
-                    └── QR-code URL ─────► External QR rendering service
+        Hosted customer payment page (/pay/:transactionId)
+                     │
+                     ├── UPI intent URL ──► Customer's UPI application
+                     │
+                     └── QR-code URL ─────► External QR rendering service
 ```
 
-### 1. Frontend Application
-The frontend is a single-page React application built with TypeScript and Vite. Wouter provides client-side routing, TanStack Query manages server-state requests, and reusable UI components support the dashboard and transaction workflows.
+### 1. Unified Edge Frontend & API
+- **Static Assets (`frontend/dist`)** are served directly from Cloudflare's CDN with SPA routing (`not_found_handling = "single-page-application"`). Page loads and static files do not invoke the Worker.
+- **API routes (`/api/*`)** run inside the same Worker on the **same origin**, eliminating cross-origin CORS complexity and removing the need for a separate `VITE_API_URL` configuration.
 
-### 2. Serverless API Layer
-The Worker entry point routes requests to dedicated modules for authentication, payment operations, merchant management, public payment pages, and order-status lookup. Shared utilities handle responses, cryptographic operations, and D1 queries.
+### 2. Local Development Runtime (`server.js`)
+For local preview and development, `server.js` runs an Express server on port `3000` that mounts Vite dev middleware alongside the exact same `worker/src/index.js` handler backed by Node.js 22's built-in in-memory `node:sqlite` wrapped in a D1-compatible adapter (including `batch()`). Data resets on restart locally; Cloudflare D1 persists data in production.
 
-### 3. Persistence Layer
-Cloudflare D1 stores merchant profiles and payment transactions. The schema defines merchant and transaction records with indexes for merchant/status/date filtering, transaction IDs, order IDs, and UTR references.
+### 3. Modular Worker Layer (`worker/src/`)
+Dedicated modules keep the backend clean and easy to extend:
+- `routes/` — `auth.js`, `payments.js`, `merchant.js`, `public.js`, `statusChecker.js`
+- `middleware/auth.js` — JWT verification and cached O(1) API-key lookup
+- `lib/auth.js` — Web Crypto JWT, PBKDF2-SHA256 passwords, SHA-256 API keys, constant-time comparisons
+- `lib/cache.js` — Bounded in-memory L1 cache with optional Cloudflare KV (`env.CACHE`) support
+- `lib/rateLimit.js` — Tiered per-route rate limiter with optional native `RATE_LIMITER` binding
+- `lib/validate.js` — Shared input validation helpers
+- `lib/db.js` — Parameterized D1 SQL queries and single-pass aggregations
 
-### 4. External Payment Experience
-Free Pi creates UPI intent URLs and uses an external QR-code service to render payment QR codes. The actual money transfer happens in the customer's UPI application; Free Pi does not hold or settle funds.
+### 4. Persistence Layer
+Cloudflare D1 stores merchant profiles and payment transactions with composite indexes tuned for concurrent traffic, unique API-key lookup, UTR matching, and idempotent payment creation.
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js 22+
+- npm
+- A Cloudflare account (for deployment with `wrangler`)
+
+### Run Locally
+```bash
+npm install
+npm run dev
+```
+The app and API both run at `http://localhost:3000`.
+
+*(Optional)* To test with Wrangler's local Workers + D1 runtime:
+```bash
+cp .dev.vars.example .dev.vars   # fill in local secret values
+npm run cf:dev
+```
+
+### Build & Lint
+```bash
+npm run build   # builds frontend/dist
+npm run lint    # syntax-checks server.js and all worker/src modules
+```
+
+### Fresh Cloudflare Deployment
+See [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md) for the complete guide. In short:
+```bash
+npx wrangler d1 create upi-payments
+# Paste database_id into root wrangler.toml
+npm run db:init
+npm run db:verify
+
+npx wrangler secret put JWT_SECRET
+npx wrangler secret put TRANSACTION_SECRET
+npx wrangler secret put ADMIN_GROWTH_USERNAME
+npx wrangler secret put ADMIN_GROWTH_PASSWORD
+
+npm run cf:deploy
+```
 
 ---
 
 ## 🔐 Security & Authentication Architecture
 
-Free Pi implements authentication and credential-handling mechanisms appropriate to its current application design. These controls should not be interpreted as a completed independent security audit or a guarantee of production readiness.
+Free Pi implements practical authentication, validation, and operational safeguards. These controls should not be interpreted as a completed independent security audit or a guarantee of production readiness.
 
-- **JWT sessions:** The API issues HMAC-SHA-256 signed JWTs for authenticated merchant sessions. Tokens have a seven-day expiry in the current implementation.
-- **Password hashing:** Passwords are hashed with PBKDF2-SHA-256 using a generated salt and 100,000 iterations.
-- **API credentials:** Public and secret API keys are generated for merchants. API-key authentication supports payment creation.
-- **Secret-key storage:** API secret keys are stored as hashes rather than retained as plaintext in the merchant record.
-- **Credential rotation:** Merchants can regenerate API credentials. Integrations using a replaced secret key must be updated.
-- **Parameterized SQL:** D1 queries use bound parameters for data values rather than directly concatenating user-provided values into SQL.
-- **Transport and response headers:** The Worker redirects non-local HTTP requests to HTTPS and applies configured CORS and several browser security headers.
+- **JWT sessions:** HMAC-SHA-256 signed JWTs with a seven-day expiry.
+- **Password hashing:** Salted PBKDF2-SHA256 (100,000 iterations) verified with constant-time comparison.
+- **API credentials:** Cryptographically generated `pk_live_` public and `sk_live_` secret keys. Secret keys are stored as indexed SHA-256 digests (`sha256:<hex>`) for fast O(1) authentication (safe for 256-bit random keys) and compared in constant time.
+- **Credential rotation:** Regenerating API keys immediately invalidates the previous secret key in both D1 and the edge cache.
+- **No hardcoded secrets:** `JWT_SECRET`, `TRANSACTION_SECRET`, `ADMIN_GROWTH_USERNAME`, and `ADMIN_GROWTH_PASSWORD` are read exclusively from server environment variables/secrets; protected endpoints fail closed (`500`/`503`) if unconfigured.
+- **Atomic state transitions:** Confirm, reject, customer detail, and UTR updates enforce `WHERE status = 'PENDING'` atomically to prevent double-counted revenue or late overwrites under concurrent traffic.
+- **Idempotency:** Optional `Idempotency-Key` header on `POST /api/payments` prevents duplicate payment creation on network retries.
+- **Parameterized SQL:** All D1 queries use bound parameters.
+- **Input validation:** Centralized validators in `worker/src/lib/validate.js` enforce strict formats, integer paise bounds, and bounded pagination (`limit` capped at `500`).
+- **Transport, CORS & tracing headers:** Non-local HTTP requests redirect to HTTPS, CORS allows same-origin requests plus any comma-separated allowlist in `FRONTEND_URL` (with `Vary: Origin`), API responses set `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS, and `X-Request-Id`.
 
 ### Authentication Model
 
@@ -95,58 +152,53 @@ Free Pi implements authentication and credential-handling mechanisms appropriate
 | Confirm or reject a payment | JWT |
 | Merchant statistics and profile updates | JWT |
 | API credential regeneration | JWT |
-| Create a payment request | JWT or API key |
+| System growth analytics (`/Admingrowth`) | HTTP Basic Auth (env secrets required) |
+| Create a payment request | JWT or `X-API-Key` |
 | Hosted payment page data | Public transaction endpoint |
 | Customer details and UTR submission | Public transaction endpoint |
 | Order-status lookup | Public endpoint |
-
-### Operational Security Notes
-
-- Configure strong, unique Worker secrets for every environment.
-- Keep secret API keys on trusted servers; never embed them in browser code or public repositories.
-- Restrict CORS to the intended frontend origin.
-- Review the in-memory per-isolate rate limiter before relying on it for abuse prevention; it is not a globally coordinated rate-limiting system.
-- Validate merchant ownership and authorization paths as part of security testing.
-- Do not treat customer-supplied UTR data or application status as independent evidence of payment settlement.
+| Health & DB readiness check | Public endpoint |
 
 ---
 
 ## 🔁 Payment Request & Verification Workflow
 
 ```text
-  [ Merchant Dashboard / Integrating Server ]
-                      │
-                      ▼
-            [ Create Payment Request ]
-                      │
-                      ▼
-       [ Transaction + UPI Intent + QR URL ]
-                      │
-                      ▼
-           [ Hosted Customer Payment Page ]
-                      │
-          ┌───────────┴────────────┐
-          ▼                        ▼
- [ Customer Details ]      [ UPI App / QR Payment ]
-                                   │
-                                   ▼
-                         [ Customer Submits UTR ]
-                                   │
-                                   ▼
-                       [ Merchant Reviews Records ]
-                                   │
-                         ┌─────────┴─────────┐
-                         ▼                   ▼
-                    [ CONFIRMED ]        [ REJECTED ]
+  [ Merchant Dashboard / API Playground / Integrating Server ]
+                              │
+                              ▼
+                  [ Create Payment Request ]
+                    (optional Idempotency-Key)
+                              │
+                              ▼
+             [ Transaction + UPI Intent + QR URL ]
+                              │
+                              ▼
+               [ Hosted Customer Payment Page ]
+                     (/pay/:transactionId)
+                              │
+                ┌─────────────┴─────────────┐
+                ▼                           ▼
+       [ Customer Details ]        [ UPI App / QR Payment ]
+                                            │
+                                            ▼
+                                  [ Customer Submits UTR ]
+                                            │
+                                            ▼
+                              [ Merchant Reviews Records ]
+                                            │
+                                  ┌─────────┴─────────┐
+                                  ▼                   ▼
+                             [ CONFIRMED ]        [ REJECTED ]
 ```
 
-1. **Request creation:** The merchant creates a payment request from the dashboard or through the API.
-2. **Payment instructions:** Free Pi returns a transaction identifier, hosted payment URL, UPI intent URL, and QR-code URL.
-3. **Customer interaction:** The customer opens the hosted page, views the payment instructions, and can submit customer details.
-4. **UTR submission:** The customer can submit a UTR reference associated with the attempted transfer.
-5. **Merchant review:** The merchant reviews the transaction and evidence available through their own bank or UPI app.
-6. **Status update:** The merchant confirms or rejects the pending transaction in Free Pi. A matching UTR can also be used by the application workflow to locate a pending transaction.
-7. **Status lookup:** Integrating applications can query the status of an order.
+1. **Request creation:** The merchant creates a payment request from the dashboard, the live **API Playground**, or through the API.
+2. **Payment instructions:** Free Pi returns a transaction ID, same-origin hosted payment URL, UPI intent URL, and QR-code URL.
+3. **Customer interaction:** The customer opens `/pay/:transactionId`, enters their details, and pays through their UPI app.
+4. **UTR submission:** The customer submits the UTR reference associated with the attempted transfer.
+5. **Merchant review:** The merchant verifies the credit in their own bank or UPI app.
+6. **Status update:** The merchant confirms or rejects the pending transaction atomically in Free Pi (or confirms by matching UTR).
+7. **Status lookup:** Integrating applications query `POST /api/check-status` with the `order_id`.
 
 **Verification limitation:** UTR matching is a workflow convenience, not bank verification. The application does not currently confirm transactions through a bank API, UPI provider webhook, or settlement reconciliation service.
 
@@ -154,41 +206,36 @@ Free Pi implements authentication and credential-handling mechanisms appropriate
 
 ## ✨ Key Capabilities
 
-### 1. Merchant Operations Dashboard
-- Dashboard statistics and recent transaction activity.
-- Transaction detail views.
-- Status-aware transaction monitoring.
-- Merchant profile settings.
-- Payment request creation from the dashboard.
+### 1. Merchant Operations Dashboard (`/dashboard`)
+- Real-time merchant KPIs and recent transaction activity (pauses polling in background tabs).
+- Transaction detail modal, payment request creation, and UPI ID quick copy.
+- Single-pass SQL aggregations with accurate `successRate` (confirmed ÷ total).
 
-### 2. Transaction Management
-- Paginated transaction listings.
-- Search across transaction, order, customer, email, and UTR fields.
-- Filtering by pending, confirmed, and rejected status.
-- Confirmation and rejection actions for pending transactions.
-- Transaction details and timestamps.
+### 2. Live API Playground (`/playground`)
+- Interactive tester where users enter their `sk_live_` secret key, amount in rupees (auto-converted to paise), order ID, optional description, and optional `Idempotency-Key`.
+- Clicking **Pay Now** calls the real `POST /api/payments` endpoint and redirects straight to `/pay/:transactionId`.
+- Optional toggle to stay on the page and inspect the live masked `cURL` snippet, HTTP status, response latency (`ms`), `X-Request-Id`, and formatted JSON response.
+- Entered secret keys stay strictly in React component memory and are never written to browser storage.
 
-### 3. Hosted UPI Payment Experience
-- Hosted payment page per transaction.
-- UPI intent URL generation.
-- QR-code URL generation.
-- Customer detail collection.
-- UTR reference submission.
-- Public order-status lookup.
+### 3. Transaction Management (`/transactions`)
+- Bounded paginated listings (`limit` up to `500`).
+- Search across transaction ID, order ID, customer name, email, and UTR fields.
+- Status filtering (`PENDING`, `CONFIRMED`, `REJECTED`) with atomic confirm/reject actions.
 
-### 4. Developer API
-- JSON-based HTTP API.
-- JWT-authenticated merchant operations.
-- API-key authentication for payment creation.
-- Transaction creation and retrieval.
-- Status update operations.
-- Merchant statistics and profile endpoints.
+### 4. Hosted UPI Payment Experience (`/pay/:transactionId`)
+- Hosted checkout page per transaction with UPI intent links and QR-code rendering.
+- Customer detail collection and UTR reference submission (guarded against late updates on finalized transactions).
+- Adaptive polling (`6s` while pending, paused when tab is hidden, stops once confirmed or rejected).
 
-### 5. Analytics & Reporting Views
-- Merchant-level transaction statistics.
-- Confirmed collection and transaction status metrics.
-- Collection growth calculations.
-- Analytics views and charts for transaction activity.
+### 5. Analytics & Admin Views (`/analytics`, `/Admingrowth`)
+- Merchant analytics with 7/15/30-day charts and status breakdown.
+- Protected system-wide growth view requiring `ADMIN_GROWTH_USERNAME` and `ADMIN_GROWTH_PASSWORD` environment secrets.
+
+### 6. Built for ~1,500+ Active Traffic
+- Indexed O(1) SHA-256 API-key authentication (no full-table scan or PBKDF2 loop per API call).
+- Short-TTL L1 in-memory cache (plus optional Cloudflare KV) for checkout reads (`3s`), order status (`3s`), merchant stats (`5s`), and API-key lookups (`30s`) with instant write invalidation.
+- Tiered rate limiting (`25/min` auth, `30/min` public writes, `120/min` API writes, `180/min` general) with `Retry-After` headers and optional native Cloudflare `RATE_LIMITER` binding.
+- Reduced React Query bursts (`staleTime`, `refetchOnWindowFocus: false`, background polling paused).
 
 ---
 
@@ -196,79 +243,68 @@ Free Pi implements authentication and credential-handling mechanisms appropriate
 
 | Area | Current Application Behavior |
 |---|---|
-| Transaction identity | Each transaction receives a generated transaction ID and is associated with a merchant. |
-| Amount representation | API amounts are represented in paise; ₹50.00 is 5,000 paise. |
-| Initial state | New payment requests start with the PENDING status. |
-| Confirmation | A pending transaction can be confirmed through the authenticated merchant workflow. |
-| Rejection | A pending transaction can be rejected through the authenticated merchant workflow. |
-| Processed transactions | Confirm/reject operations reject transactions that are no longer pending. |
-| UTR matching | The application can locate a pending transaction for a merchant using a submitted UTR. |
-| Merchant isolation | Merchant-scoped queries are used for transaction listing and merchant transaction operations. |
-| Public customer flow | Public payment endpoints expose transaction-specific payment-page operations without a merchant dashboard session. |
-| Status lookup | A public endpoint can check transaction status using an order ID. |
-| Integrity metadata | The transaction model includes a transaction hash generated from transaction-related fields and a configured secret. |
+| Transaction identity | Each transaction receives a generated `TXN_YYYYMMDD_XXXXXXXX` ID tied to a merchant. |
+| Amount representation | API amounts are integer paise (`100` to `10,000,000`, i.e., ₹1.00 to ₹1,00,000.00). |
+| Idempotency | Optional `Idempotency-Key` header returns the existing transaction (`200`) on retries. |
+| Initial state | New payment requests start in `PENDING`. |
+| Confirmation / rejection | Atomic `PENDING`-only updates prevent duplicate revenue increments or race overwrites. |
+| UTR matching | Locates a pending transaction for a merchant using a submitted UTR (`confirm-by-utr`). |
+| Merchant isolation | Merchant-scoped queries protect all transaction listing and mutation endpoints. |
+| Integrity metadata | Stores an HMAC-SHA256 transaction hash derived from transaction fields and server secret. |
 | QR generation | QR images are delivered through an external QR-code service. |
-
-These rules describe application behavior, not a guarantee of settlement, fraud detection, or payment-provider certification.
 
 ---
 
 ## 🗄️ Database Schema & Data Model
 
-Free Pi uses Cloudflare D1, a SQLite-compatible relational database. The current schema centers on merchant identity and transaction lifecycle records.
+Free Pi uses Cloudflare D1 (SQLite-compatible). Schema lives in `worker/schema.sql`.
 
 ### Core Tables
 
-#### merchants
-
-Stores merchant account and integration data.
-
+#### `merchants`
 | Field | Purpose |
 |---|---|
-| id | Primary key |
-| email | Unique merchant login identifier |
-| password_hash | Password hash |
-| business_name | Merchant or business display name |
-| upi_id | Merchant UPI ID / VPA |
-| phone | Optional contact number |
-| api_key_public | Unique public API key |
-| api_key_secret_hash | Hashed secret API key |
-| total_transactions | Stored transaction counter |
-| total_collected | Stored collection counter |
-| created_at, updated_at | Record timestamps |
+| `id` | Primary key |
+| `email` | Unique merchant login identifier |
+| `password_hash` | Salted PBKDF2-SHA256 password hash |
+| `business_name` | Merchant or business display name |
+| `upi_id` | Merchant UPI ID / VPA |
+| `phone` | Optional contact number |
+| `api_key_public` | Unique public API key (`pk_live_...`) |
+| `api_key_secret_hash` | Unique indexed SHA-256 digest of the secret API key |
+| `total_transactions` | Stored transaction counter |
+| `total_collected` | Stored confirmed collection counter (paise) |
+| `created_at`, `updated_at` | Record timestamps |
 
-#### transactions
-
-Stores payment request and lifecycle information.
-
+#### `transactions`
 | Field | Purpose |
 |---|---|
-| id | Primary key |
-| transaction_id | Unique application transaction identifier |
-| merchant_id | Merchant relationship |
-| amount, currency | Amount in paise and currency (INR by default) |
-| order_id | Integrating merchant's order reference |
-| description | Optional payment description |
-| customer_name, customer_email, customer_phone | Customer details where supplied |
-| upi_intent_url | Generated UPI payment instruction |
-| qr_code_data_url | QR-code URL/data field used by the payment flow |
-| status | Application transaction state |
-| transaction_hash | Transaction integrity metadata |
-| merchant_notes | Optional merchant review notes |
-| utr_number | Submitted UTR reference |
-| created_at, confirmed_at, updated_at | Lifecycle timestamps |
+| `id` | Primary key |
+| `transaction_id` | Unique application transaction identifier |
+| `merchant_id` | Foreign key to `merchants(id)` |
+| `amount`, `currency` | Integer amount in paise and currency (`INR`) |
+| `order_id` | Merchant's order reference |
+| `description` | Optional payment description |
+| `customer_name`, `customer_email`, `customer_phone` | Customer details where supplied |
+| `upi_intent_url` | Generated UPI payment instruction |
+| `qr_code_data_url` | QR-code URL used by the checkout page |
+| `status` | `PENDING`, `CONFIRMED`, or `REJECTED` |
+| `transaction_hash` | HMAC-SHA256 integrity hash |
+| `merchant_notes` | Optional merchant review notes |
+| `utr_number` | Submitted UTR reference |
+| `idempotency_key` | Optional per-merchant idempotency key |
+| `created_at`, `confirmed_at`, `updated_at` | Lifecycle timestamps |
 
-### Indexing Strategy
-
-The schema defines indexes to support common transaction operations:
-- Merchant, status, and creation-date queries.
-- Transaction identifier lookup.
-- Order ID lookup.
-- UTR reference lookup.
-
-### Data Integrity Boundaries
-
-Relational constraints and indexes help structure application data. They do not by themselves prevent all payment fraud, guarantee exactly-once processing, or prove that a transfer settled with a bank. Those guarantees require separate application-level controls and external verification systems.
+### Indexes
+- `idx_merchants_api_key_secret_hash` (unique — O(1) API-key lookup)
+- `idx_transactions_merchant_status_created`
+- `idx_transactions_merchant_confirmed_at`
+- `idx_transactions_merchant_utr_status`
+- `idx_transactions_status_created`
+- `idx_transactions_transaction_id`
+- `idx_transactions_order_id`
+- `idx_transactions_utr_number`
+- `idx_transactions_merchant_idempotency` (unique partial index where `idempotency_key IS NOT NULL`)
 
 ---
 
@@ -276,63 +312,60 @@ Relational constraints and indexes help structure application data. They do not 
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| Frontend framework | React, TypeScript | Merchant and customer-facing application |
-| Build tooling | Vite | Frontend development and production build |
+| Frontend framework | React, TypeScript | Merchant dashboard, API Playground & checkout UI |
+| Build tooling | Vite | Development server and production build (`frontend/dist`) |
 | Client routing | Wouter | Single-page application routes |
-| Server state | TanStack Query | API data fetching and cache management |
-| UI system | Tailwind CSS, Radix UI primitives | Layout and interface components |
+| Server state | TanStack Query | API fetching, polling, and client caching |
+| UI system | Tailwind CSS, Radix UI primitives | Layout and accessible UI components |
 | Charts | Recharts | Dashboard and analytics visualizations |
-| Icons | Lucide React | Interface iconography |
-| Edge runtime | Cloudflare Workers | HTTP API and business logic |
-| Database | Cloudflare D1 / SQLite | Merchant and transaction persistence |
-| Authentication | HMAC-SHA-256 JWT | Signed merchant session tokens |
-| Password hashing | Web Crypto PBKDF2-SHA-256 | Password verification |
-| API credential handling | Cryptographically generated keys and hashes | Merchant API authentication |
+| Icons | Lucide React, React Icons | Interface iconography |
+| Edge runtime | Cloudflare Workers + Static Assets | Single-origin CDN assets and HTTP API |
+| Database | Cloudflare D1 (local dev: `node:sqlite`) | Merchant and transaction persistence |
+| Optional cache | Cloudflare KV (`env.CACHE`) | Cross-isolate hot-read caching (`>=60s` TTL) |
+| Authentication | HMAC-SHA-256 JWT & SHA-256 API keys | Merchant sessions and O(1) server-to-server auth |
+| Password hashing | Web Crypto PBKDF2-SHA256 | Salted password hashing |
 | QR rendering | External QR Server API | QR-code image generation |
 
 ---
 
 ## 📡 API Surface
 
-The API uses JSON request and response bodies unless otherwise specified. Protected routes require a bearer JWT, while payment creation supports a JWT or an API key sent through the X-API-Key header.
+All API endpoints use JSON request and response bodies. Protected routes require a bearer JWT; payment creation accepts either a JWT or an `X-API-Key` header (and supports an optional `Idempotency-Key` header).
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| GET | / | Public | API service information |
-| GET | /api/healthz | Public | Health check |
-| POST | /api/auth/register | Public | Register a merchant |
-| POST | /api/auth/login | Public | Authenticate a merchant |
-| GET | /api/auth/me | JWT | Get current merchant profile |
-| POST | /api/payments | JWT / API key | Create a payment request |
-| GET | /api/payments | JWT | List transactions |
-| GET | /api/payments/:transactionId | JWT | Get transaction details |
-| POST | /api/payments/:transactionId/confirm | JWT | Confirm a pending transaction |
-| POST | /api/payments/:transactionId/reject | JWT | Reject a pending transaction |
-| POST | /api/payments/confirm-by-utr | JWT | Find and confirm a pending transaction by UTR |
-| GET | /api/merchant/stats | JWT | Get merchant statistics |
-| PUT | /api/merchant/profile | JWT | Update merchant profile |
-| POST | /api/merchant/api-keys/regenerate | JWT | Regenerate API credentials |
-| GET | /api/public/payment/:transactionId | Public | Get hosted payment page data |
-| POST | /api/public/payment/:transactionId/customer | Public | Submit customer details |
-| POST | /api/public/payment/:transactionId/utr | Public | Submit a UTR reference |
-| POST | /api/check-status | Public | Look up order status |
+| GET | `/api/healthz` | Public | Health and D1 database readiness check (`200` / `503`) |
+| POST | `/api/auth/register` | Public | Register a merchant |
+| POST | `/api/auth/login` | Public | Authenticate a merchant |
+| GET | `/api/auth/me` | JWT | Get current merchant profile |
+| POST | `/api/payments` | JWT / API key | Create a payment request (supports `Idempotency-Key`) |
+| GET | `/api/payments` | JWT | List transactions (bounded pagination, `limit` max `500`) |
+| GET | `/api/payments/:transactionId` | JWT | Get transaction details |
+| POST | `/api/payments/:transactionId/confirm` | JWT | Atomically confirm a pending transaction |
+| POST | `/api/payments/:transactionId/reject` | JWT | Atomically reject a pending transaction |
+| POST | `/api/payments/confirm-by-utr` | JWT | Atomically confirm a pending transaction by UTR |
+| GET | `/api/merchant/stats` | JWT | Get merchant dashboard statistics (cached `5s`) |
+| GET | `/api/merchant/admin-growth` | Basic Auth | System-wide growth analytics (env secrets required) |
+| PUT | `/api/merchant/profile` | JWT | Update merchant profile / password |
+| POST | `/api/merchant/api-keys/regenerate` | JWT | Rotate API credentials and revoke cached key |
+| GET | `/api/public/payment/:transactionId` | Public | Get hosted payment page data (cached `3s`) |
+| POST | `/api/public/payment/:transactionId/customer` | Public | Save customer details (pending only) |
+| POST | `/api/public/payment/:transactionId/utr` | Public | Submit UTR reference (pending only) |
+| POST | `/api/check-status` | Public | Look up order status by `order_id` (cached `3s`) |
 
 ### Transaction Statuses
 
-- PENDING — payment request is awaiting merchant review.
-- CONFIRMED — transaction has been marked confirmed by the application workflow.
-- REJECTED — transaction has been rejected by the application workflow.
-
-These states describe Free Pi's records; they are not a direct feed from a bank or UPI settlement system.
+- `PENDING` — payment request is awaiting merchant review.
+- `CONFIRMED` — transaction has been marked confirmed by the merchant workflow.
+- `REJECTED` — transaction has been rejected by the merchant workflow.
 
 ### Example: Create a Payment Request
 
-Example request using a server-side API key:
-
 ```bash
-curl -X POST "https://api.free-pi.pages.dev/api/payments" \
+curl -X POST "https://your-domain.com/api/payments" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: YOUR_SECRET_API_KEY" \
+  -H "Idempotency-Key: order-1001-attempt-1" \
   -d '{
     "amount": 5000,
     "orderId": "ORDER-1001",
@@ -340,26 +373,20 @@ curl -X POST "https://api.free-pi.pages.dev/api/payments" \
   }'
 ```
 
-The amount is expressed in paise. In this example, 5000 represents ₹50.00. Use the returned transaction ID and hosted payment URL to connect the request to your customer journey.
+The amount is expressed in integer paise (`5000` = ₹50.00).
 
-**Never call this endpoint with a secret API key embedded in browser-side code.** Integrate from a trusted server and keep the key in a secure environment variable or secret manager.
+**Never embed a secret API key in production browser code.** Call this endpoint from a trusted server and keep keys in environment variables or a secret manager.
 
 ---
 
 ## 🔒 Security & Operational Boundaries
 
-Free Pi contains security-related controls, but a production deployment should be reviewed against its actual threat model and operating requirements.
-
-- **Rate limiting:** the current request limiter is in-memory and per Worker isolate. It is not globally coordinated and should not be treated as the sole abuse-prevention control.
-- **CORS configuration:** the Worker uses FRONTEND_URL when configured and falls back to a wildcard origin when it is not set. Production deployments should configure the exact trusted origin and verify behavior.
-- **Secrets management:** JWT, transaction-integrity, and API-key-related secrets must be configured independently for each environment. Do not commit secret values.
-- **Payment verification:** the current implementation relies on merchant review and UTR matching; it does not independently verify bank-side settlement.
-- **External QR service:** QR-code generation relies on a third-party service. Evaluate the availability and privacy implications of sending UPI URLs to that provider.
-- **Data protection:** merchant account data, customer details, order references, and UTRs should be handled with appropriate access controls and retention practices.
-- **Monitoring and recovery:** establish logging, alerting, backup, and recovery procedures appropriate to the deployment.
-- **Security testing:** test authentication expiry, authorization boundaries, transaction ownership, credential rotation, public endpoint abuse, and error handling before relying on the service for important payment workflows.
-
-Do not describe Free Pi as bank-verified, audited, certified, or production-hardened unless those claims have been independently substantiated.
+- **Rate limiting:** Built-in tiered limiter runs in memory per isolate (with optional native `RATE_LIMITER` binding). Pair with Cloudflare WAF Rate Limiting rules for global protection across edge PoPs.
+- **CORS configuration:** Same-origin requests work automatically. Configure comma-separated origins in `FRONTEND_URL` only if external web origins need API access.
+- **Secrets management:** Never commit `.env` or `.dev.vars` files. Set production secrets with `npx wrangler secret put`.
+- **Payment verification:** Relies on merchant review and UTR matching; does not independently verify bank settlement.
+- **External QR service:** QR-code rendering relies on a third-party service (`api.qrserver.com`). Evaluate availability and privacy requirements before relying on it for sensitive traffic.
+- **Observability:** Workers Observability is enabled in `wrangler.toml`, and every API response includes an `X-Request-Id` header matching structured server error logs.
 
 ---
 
@@ -369,45 +396,55 @@ Do not describe Free Pi as bank-verified, audited, certified, or production-hard
 Free-pi/
 ├── frontend/
 │   ├── public/
-│   │   ├── _redirects              # SPA routing rules for Cloudflare Pages
-│   │   ├── _routes.json            # Pages routing configuration
 │   │   ├── favicon.svg
 │   │   └── opengraph.png
 │   ├── src/
 │   │   ├── api-client-react/
-│   │   │   ├── generated/          # Typed API schemas and request hooks
-│   │   │   └── custom-fetch.ts     # API request handling
+│   │   │   ├── generated/          # Typed API schemas and React Query hooks
+│   │   │   └── custom-fetch.ts     # Shared fetch wrapper
 │   │   ├── components/
-│   │   │   ├── layout/             # Application layout
-│   │   │   ├── modals/             # Payment creation and transaction details
-│   │   │   └── ui/                 # Shared UI primitives
+│   │   │   ├── layout/             # AppLayout & sidebar navigation
+│   │   │   ├── modals/             # Payment creation & transaction detail modals
+│   │   │   └── ui/                 # Active Radix/Tailwind UI primitives
 │   │   ├── hooks/                  # Shared React hooks
 │   │   ├── lib/
-│   │   │   └── auth.tsx            # Merchant authentication context
+│   │   │   ├── auth.tsx            # Merchant authentication context
+│   │   │   └── utils.ts            # Classname helpers
 │   │   ├── pages/                  # Landing, dashboard, transactions, analytics,
-│   │   │                           # API keys, settings, login, register and pay
-│   │   ├── App.tsx                 # Routes and application providers
+│   │   │                           # api-keys, playground, settings, login,
+│   │   │                           # register, pay, donate, Admingrowth
+│   │   ├── App.tsx                 # Routes and providers
+│   │   ├── index.css               # Theme tokens & Tailwind styles
 │   │   └── main.tsx                # Frontend entry point
+│   ├── components.json
+│   ├── index.html
 │   ├── package.json
 │   └── vite.config.ts
 ├── worker/
 │   ├── src/
 │   │   ├── lib/
-│   │   │   ├── auth.js             # JWT, password and API-key utilities
-│   │   │   ├── db.js               # D1 query helpers
-│   │   │   └── utils.js            # Shared response helpers
+│   │   │   ├── auth.js             # JWT, PBKDF2, SHA-256 API keys, HMAC hash
+│   │   │   ├── cache.js            # Bounded L1 cache + optional KV layer
+│   │   │   ├── db.js               # Parameterized D1 SQL queries
+│   │   │   ├── rateLimit.js        # Tiered limiter + optional CF binding
+│   │   │   ├── utils.js            # Response helpers & formatters
+│   │   │   └── validate.js         # Shared input validators
 │   │   ├── middleware/
-│   │   │   └── auth.js             # JWT and API-key authentication
+│   │   │   └── auth.js             # JWT and cached O(1) API-key auth
 │   │   ├── routes/
 │   │   │   ├── auth.js             # Registration, login, current merchant
-│   │   │   ├── payments.js         # Payment lifecycle endpoints
-│   │   │   ├── merchant.js         # Merchant profile, stats, API keys
-│   │   │   ├── public.js            # Hosted payment and customer endpoints
+│   │   │   ├── payments.js         # Payment lifecycle & idempotency
+│   │   │   ├── merchant.js         # Profile, stats, key rotation, admin growth
+│   │   │   ├── public.js           # Hosted payment page & customer/UTR routes
 │   │   │   └── statusChecker.js    # Public order-status lookup
-│   │   └── index.js                # Worker entry point and route dispatch
-│   ├── schema.sql                  # D1 tables and indexes
-│   ├── wrangler.toml               # Worker and database configuration
-│   └── package.json
+│   │   └── index.js                # Unified Worker entry point (API + Assets)
+│   └── schema.sql                  # D1 tables, constraints & composite indexes
+├── server.js                       # Local Express + Vite + node:sqlite runtime
+├── wrangler.toml                   # Unified Cloudflare Worker + Static Assets config
+├── package.json                    # Root workspace & deploy/db scripts
+├── .env.example                    # Local Node environment variable template
+├── .dev.vars.example               # Local Wrangler secret variable template
+├── CLOUDFLARE_DEPLOY.md            # Fresh Cloudflare deployment & scaling guide
 └── README.md
 ```
 
