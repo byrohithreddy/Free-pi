@@ -24,7 +24,8 @@ import {
   Heart,
   ExternalLink,
   Copy,
-  Check
+  Check,
+  FlaskConical
 } from "lucide-react";
 import { BsQrCode } from "react-icons/bs";
 import { Button } from "@/components/ui/button";
@@ -108,6 +109,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   const helpItems = [
     { label: "API Keys", href: "/api-keys", icon: KeySquare },
+    { label: "API Playground", href: "/playground", icon: FlaskConical },
     { label: "Settings", href: "/settings", icon: Settings },
   ];
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { useRegenerateApiKeys, getGetCurrentMerchantQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -29,7 +30,8 @@ import {
   Check, 
   ShieldAlert, 
   Code2, 
-  Lock 
+  Lock,
+  FlaskConical
 } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -86,19 +88,27 @@ export default function ApiKeys() {
     <AppLayout>
       <div className="workspace-page api-keys-page flex-1 space-y-6 sm:space-y-8 p-4 sm:p-8 max-w-5xl mx-auto w-full">
         {/* Header */}
-        <div className="workspace-page-header pb-2 border-b border-border/60">
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="page-kicker text-[11px] font-bold uppercase tracking-wider text-primary px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20">
-              Developer access
-            </span>
-            <span className="text-xs text-muted-foreground">• Server-side credentials</span>
+        <div className="workspace-page-header pb-2 border-b border-border/60 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="page-kicker text-[11px] font-bold uppercase tracking-wider text-primary px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20">
+                Developer access
+              </span>
+              <span className="text-xs text-muted-foreground">• Server-side credentials</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+              API keys
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+              Use these keys from your server to create UPI payment requests.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-            API keys
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Use these keys from your server to create UPI payment requests.
-          </p>
+          <Link href="/playground">
+            <Button size="sm" className="rounded-xl text-xs font-bold gap-2 bg-primary hover:bg-primary/90 text-primary-foreground">
+              <FlaskConical className="h-3.5 w-3.5" />
+              <span>Test API Live</span>
+            </Button>
+          </Link>
         </div>
 
         {/* Warning if new keys rolled */}

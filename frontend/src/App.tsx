@@ -17,6 +17,7 @@ import Pay from "@/pages/pay";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/Landing";
 import Donate from "@/pages/Donate";
+import ApiPlayground from "@/pages/playground";
 import { useEffect } from "react";
 
 // Merged Worker + Static Assets uses same-origin /api/* routes automatically.
@@ -83,6 +84,7 @@ function Router() {
       <Route path="/api-keys" component={() => <ProtectedRoute component={ApiKeys} />} />
       
       <Route path="/pay/:transactionId" component={Pay} />
+      <Route path="/playground" component={ApiPlayground} />
       <Route path="/donate" component={Donate} />
       
       <Route component={NotFound} />
