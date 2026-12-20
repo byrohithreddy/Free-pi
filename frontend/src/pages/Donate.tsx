@@ -1,31 +1,25 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
-import { 
-  ArrowLeft, 
-  Copy, 
-  Check, 
-  Heart, 
-  Sparkles, 
-  ExternalLink, 
-  Share2, 
+import {
+  ArrowLeft,
+  Copy,
+  Check,
+  Heart,
+  Share2,
   Star,
-  Coffee,
-  Zap,
-  Rocket,
-  Crown,
-  Smartphone
+  Smartphone,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { BsQrCode } from "react-icons/bs";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 
 const UPI_ID = "mushkerohithreddy@upi";
 
 const PRESET_TIERS = [
-  { amount: "49", label: "Chai & Fuel", icon: Coffee },
-  { amount: "99", label: "Server Host", icon: Zap },
-  { amount: "199", label: "Core Supporter", icon: Rocket },
-  { amount: "499", label: "Hero Sponsor", icon: Crown },
+  { amount: "49", label: "Coffee" },
+  { amount: "99", label: "Hosting" },
+  { amount: "199", label: "Supporter" },
+  { amount: "499", label: "Sponsor" },
 ];
 
 export default function Donate() {
@@ -37,12 +31,16 @@ export default function Donate() {
   const [copied, setCopied] = useState<boolean>(false);
 
   useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout>;
-    const finalAmount = isCustom ? (customAmount || "0") : amount;
-    
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const finalAmount = isCustom ? customAmount || "0" : amount;
+
     const updateQR = () => {
       const upiUrl = `upi://pay?pa=${UPI_ID}&pn=Rohith&am=${finalAmount}&cu=INR&tn=Free+Pi+Contribution`;
-      setQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiUrl)}&margin=1`);
+      setQrUrl(
+        `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
+          upiUrl
+        )}&margin=1`
+      );
     };
 
     if (isCustom) {
@@ -64,7 +62,7 @@ export default function Donate() {
       toast({ title: "UPI ID copied", description: UPI_ID });
     } catch (error) {
       toast({
-        title: "Couldn't copy the UPI ID",
+        title: "Could not copy UPI ID",
         description: error instanceof Error ? error.message : "Copy it manually from the screen.",
         variant: "destructive",
       });
@@ -82,7 +80,7 @@ export default function Donate() {
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
         toast({
-          title: "Couldn't share Free Pi",
+          title: "Could not share Free Pi",
           description: error instanceof Error ? error.message : "Please try again.",
           variant: "destructive",
         });
@@ -95,206 +93,214 @@ export default function Donate() {
       toast({ title: "Project link copied", description: window.location.origin });
     } catch (error) {
       toast({
-        title: "Couldn't copy the project link",
+        title: "Could not copy project link",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "destructive",
       });
     }
   }, [toast]);
 
-  const currentDisplayAmount = isCustom ? (customAmount || "0") : amount;
+  const currentDisplayAmount = isCustom ? customAmount || "0" : amount;
   const upiIntentUrl = `upi://pay?pa=${UPI_ID}&pn=Rohith&am=${currentDisplayAmount}&cu=INR&tn=Free+Pi+Contribution`;
 
   return (
-    <main className="donate-page min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans">
-      {/* Ambient background glows */}
-      <div className="absolute top-1/4 -left-32 w-96 h-96 bg-primary/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 -right-32 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-      {/* Navigation Header */}
-      <div className="w-full max-w-lg mb-4 flex items-center justify-between z-10">
-        <Link 
-          href="/dashboard"
-          className="inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-full bg-card/60 border border-border backdrop-blur-sm"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to App</span>
+    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
+      <header className="h-16 border-b border-border/70 px-4 sm:px-6 flex items-center justify-between">
+        <Link href="/" className="inline-flex items-center gap-2.5 text-foreground">
+          <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+            <BsQrCode className="h-4 w-4" />
+          </div>
+          <span className="text-[15px] font-bold tracking-tight">Free Pi</span>
         </Link>
 
-        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
-          </span>
-          <span>Open Source Forever</span>
-        </div>
-      </div>
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to app
+        </Link>
+      </header>
 
-      {/* Main Donation Container */}
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.96, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-        className="donate-panel w-full max-w-lg rounded-3xl bg-card border border-border/80 shadow-2xl p-6 sm:p-8 relative z-10 overflow-hidden"
-      >
-        <div className="donate-heading text-center space-y-2 mb-6">
-          <div className="inline-flex items-center justify-center h-12 w-12 rounded-2xl bg-primary/10 text-primary border border-primary/20 shadow-inner mb-1">
-            <Heart className="h-6 w-6 fill-primary/30 text-primary" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-            Support Free Pi
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground max-w-xs mx-auto">
-            100% peer-to-peer. Zero platform commissions. Help fund server infrastructure & ongoing development.
-          </p>
-        </div>
-
-        {/* Tier Buttons */}
-        <div className="donate-tiers grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
-          {PRESET_TIERS.map((tier) => {
-            const isSelected = !isCustom && amount === tier.amount;
-            const Icon = tier.icon;
-            return (
-              <button
-                key={tier.amount}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => {
-                  setIsCustom(false);
-                  setAmount(tier.amount);
-                }}
-                className={`
-                  p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1
-                  ${isSelected
-                    ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/25 scale-[1.02]"
-                    : "bg-muted/30 border-border hover:bg-muted/70 text-foreground"}
-                `}
-              >
-                <Icon className={`h-4 w-4 ${isSelected ? "text-primary-foreground" : "text-primary"}`} />
-                <span className="text-sm font-extrabold tabular-nums">₹{tier.amount}</span>
-                <span className={`text-[10px] font-semibold leading-tight ${isSelected ? "text-primary-foreground/90" : "text-muted-foreground"}`}>
-                  {tier.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Custom Amount Button / Input Toggle */}
-        <div className="donate-custom mb-6">
-          {!isCustom ? (
-            <button
-              type="button"
-              onClick={() => {
-                setIsCustom(true);
-                if (!customAmount) setCustomAmount("250");
-              }}
-              className="w-full py-2.5 rounded-xl border border-dashed border-border hover:border-primary/50 text-xs font-bold text-muted-foreground hover:text-foreground transition-all flex items-center justify-center gap-1.5"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>Choose Custom Amount</span>
-            </button>
-          ) : (
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">₹</span>
-                <input
-                  type="number"
-                  aria-label="Custom donation amount in rupees"
-                  min="1"
-                  max="100000"
-                  step="1"
-                  value={customAmount}
-                  onChange={(e) => setCustomAmount(e.target.value)}
-                  placeholder="Enter custom amount"
-                  autoFocus
-                  className="w-full pl-8 pr-4 py-2.5 rounded-xl bg-muted/40 border border-primary/50 text-sm font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary tabular-nums"
-                />
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
+        <div className="w-full max-w-4xl rounded-xl bg-card border border-border overflow-hidden grid grid-cols-1 md:grid-cols-12">
+          {/* Left: Amount Selection & Recipient */}
+          <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6 border-b md:border-b-0 md:border-r border-border">
+            <div className="space-y-6">
+              <div>
+                <div className="inline-flex items-center gap-2 text-xs font-medium text-primary mb-2">
+                  <Heart className="h-3.5 w-3.5" />
+                  <span>Open-source project</span>
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                  Support Free Pi
+                </h1>
+                <p className="text-sm text-muted-foreground mt-2 leading-relaxed max-w-md">
+                  Peer-to-peer contribution with zero platform commissions. Helps cover hosting, domain, and ongoing maintenance.
+                </p>
               </div>
+
+              <div className="space-y-3">
+                <p className="text-xs font-medium text-muted-foreground">Choose an amount</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {PRESET_TIERS.map((tier) => {
+                    const isSelected = !isCustom && amount === tier.amount;
+                    return (
+                      <button
+                        key={tier.amount}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          setIsCustom(false);
+                          setAmount(tier.amount);
+                        }}
+                        className={`px-3 py-3 rounded-lg border text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-background border-border hover:border-foreground/30 text-foreground"
+                        }`}
+                      >
+                        <span className="block text-base font-semibold tabular-nums">
+                          ₹{tier.amount}
+                        </span>
+                        <span
+                          className={`block text-[11px] mt-0.5 ${
+                            isSelected ? "text-primary-foreground/80" : "text-muted-foreground"
+                          }`}
+                        >
+                          {tier.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {!isCustom ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCustom(true);
+                      if (!customAmount) setCustomAmount("250");
+                    }}
+                    className="w-full h-10 rounded-lg border border-dashed border-border hover:border-primary/60 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    Enter custom amount
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        aria-label="Custom donation amount in rupees"
+                        min="1"
+                        max="100000"
+                        step="1"
+                        value={customAmount}
+                        onChange={(e) => setCustomAmount(e.target.value)}
+                        placeholder="Enter amount"
+                        autoFocus
+                        className="w-full h-10 pl-7 pr-3 rounded-lg bg-background border border-primary text-sm font-medium text-foreground tabular-nums focus:outline-none"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setIsCustom(false);
+                        setAmount("99");
+                      }}
+                      className="h-10 text-xs"
+                    >
+                      Presets
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/50 border border-border">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-medium text-muted-foreground block">
+                    Recipient UPI ID
+                  </span>
+                  <span className="font-mono text-sm text-foreground truncate block mt-0.5">
+                    {UPI_ID}
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCopy}
+                  className="h-8 px-3 rounded-lg text-xs font-medium gap-1.5 shrink-0"
+                >
+                  {copied ? (
+                    <Check className="h-3.5 w-3.5 text-success" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copied ? "Copied" : "Copy"}</span>
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-border">
+              <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5">
+                <a
+                  href="https://github.com/byrohithreddy/Free-pi"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Star className="h-3.5 w-3.5" />
+                  <span>Star on GitHub</span>
+                </a>
+              </Button>
               <Button
+                variant="outline"
                 size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setIsCustom(false);
-                  setAmount("99");
-                }}
-                className="text-xs text-muted-foreground hover:text-foreground h-10"
+                onClick={handleShare}
+                className="h-9 text-xs gap-1.5"
               >
-                Presets
+                <Share2 className="h-3.5 w-3.5" />
+                <span>Share project</span>
               </Button>
             </div>
-          )}
-        </div>
-
-        {/* QR Code Section */}
-        <div className="donate-code flex flex-col items-center justify-center p-6 rounded-2xl bg-muted/20 border border-border/80 mb-6">
-          <div className="p-3 bg-white rounded-2xl shadow-xl relative group">
-            {qrUrl ? (
-              <img 
-                src={qrUrl} 
-                alt={`UPI payment QR code for ₹${currentDisplayAmount}`}
-                className="w-48 h-48 rounded-xl object-contain transition-transform group-hover:scale-105"
-              />
-            ) : (
-              <div className="w-48 h-48 bg-slate-100 rounded-xl animate-pulse" />
-            )}
           </div>
 
-          <div className="text-center mt-3">
-            <p className="text-2xl font-black text-foreground tabular-nums">
-              ₹{currentDisplayAmount}
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Scan with any UPI app (GPay, PhonePe, Paytm, BHIM)
-            </p>
+          {/* Right: QR Code */}
+          <div className="md:col-span-5 p-6 sm:p-8 bg-muted/30 flex flex-col items-center justify-center text-center gap-5">
+            <div className="p-3 bg-white rounded-xl border border-border">
+              {qrUrl ? (
+                <img
+                  src={qrUrl}
+                  alt={`UPI payment QR code for ₹${currentDisplayAmount}`}
+                  referrerPolicy="no-referrer"
+                  className="w-48 h-48 object-contain"
+                />
+              ) : (
+                <div className="w-48 h-48 bg-muted rounded-lg animate-pulse" />
+              )}
+            </div>
+
+            <div>
+              <p className="text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                ₹{currentDisplayAmount}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Scan with GPay, PhonePe, Paytm, or BHIM
+              </p>
+            </div>
+
+            <Button asChild className="w-full h-10 rounded-lg font-medium text-sm gap-2">
+              <a href={upiIntentUrl}>
+                <Smartphone className="h-4 w-4" />
+                <span>Open in UPI app</span>
+              </a>
+            </Button>
           </div>
         </div>
-
-        {/* UPI ID Copy Bar */}
-        <div className="donate-recipient flex items-center justify-between p-3 rounded-xl bg-card border border-border mb-4">
-          <div className="min-w-0 pr-2">
-            <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">Recipient UPI ID</span>
-            <span className="font-mono text-xs sm:text-sm font-semibold text-foreground truncate block">{UPI_ID}</span>
-          </div>
-          <Button
-            size="sm"
-            onClick={handleCopy}
-            className="h-8.5 px-3 rounded-lg text-xs font-bold gap-1.5 shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground"
-          >
-            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copied ? "Copied" : "Copy"}</span>
-          </Button>
-        </div>
-
-        {/* Mobile Direct Pay Trigger */}
-        <div className="donate-mobile-pay mb-6">
-          <Button asChild className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold shadow-lg shadow-primary/20 gap-2">
-            <a href={upiIntentUrl}>
-              <Smartphone className="h-4 w-4" />
-              <span>Open in UPI App (Mobile)</span>
-            </a>
-          </Button>
-        </div>
-
-        {/* Footer Actions */}
-        <div className="donate-footer-actions grid grid-cols-2 gap-3 pt-3 border-t border-border/60">
-          <Button asChild variant="outline" className="rounded-xl h-10 gap-2 text-xs font-bold">
-            <a href="https://github.com/byrohithreddy/Free-pi" target="_blank" rel="noreferrer">
-              <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-              <span>Star on GitHub</span>
-            </a>
-          </Button>
-
-          <Button 
-            variant="outline" 
-            onClick={handleShare}
-            className="rounded-xl h-10 gap-2 text-xs font-bold"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            <span>Share Project</span>
-          </Button>
-        </div>
-      </motion.div>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -6,19 +6,31 @@
     <title>Free Pi — Open-source UPI payments</title>
     <meta name="description" content="Create UPI payment pages with one API call. Free Pi is open-source, has no transaction fees, and gives merchants control over manual UTR verification." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <meta property="og:title" content="Free Pi — Next-Gen UPI Payment Operations" />
-    <meta property="og:description" content="Instant UPI payment generation, real-time tracking and merchant operations" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <meta property="og:title" content="Free Pi — Open-source UPI payments" />
+    <meta property="og:description" content="Instant UPI payment pages, API testing, and manual UTR verification with zero transaction fees." />
     <meta property="og:image" content="https://free-pi.pages.dev/opengraph.png" />
     <meta property="og:url" content="https://free-pi.pages.dev" />
     <meta property="og:type" content="website" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("fp_theme");
+          if (saved === "dark") {
+            document.documentElement.classList.add("dark");
+          } else {
+            document.documentElement.classList.remove("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root">
-      <div style="height: 100vh; width: 100%; display: flex; align-items: center; justify-content: center; background: #060913;">
-        <svg stroke="#00E599" fill="#00E599" stroke-width="0" viewBox="0 0 16 16" height="64" width="64" xmlns="http://www.w3.org/2000/svg">
+      <div class="fp-boot-loader">
+        <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 16 16" height="40" width="40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path d="M0 0h7v7H0V0zm1 1v5h5V1H1z"></path>
           <path d="M2 2h3v3H2V2z"></path>
           <path d="M0 9h7v7H0V9zm1 1v5h5v-5H1z"></path>

@@ -2,7 +2,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "@/lib/auth";
-import { useUpdateMerchantProfile, getGetCurrentMerchantQueryKey } from "@workspace/api-client-react";
+import {
+  useUpdateMerchantProfile,
+  getGetCurrentMerchantQueryKey,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -18,9 +21,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { Loader2, Save, User, Shield, Building, Lock, CheckCircle2 } from "lucide-react";
-import { motion } from "framer-motion";
+import { Loader2, Save, Lock } from "lucide-react";
 
 const profileSchema = z.object({
   businessName: z.string().min(2, { message: "Business name must be at least 2 characters" }),
@@ -66,17 +67,17 @@ export default function Settings() {
         onSuccess: (updatedMerchant) => {
           queryClient.setQueryData(getGetCurrentMerchantQueryKey(), updatedMerchant);
           toast({
-            title: "Profile Updated",
-            description: "Your merchant business credentials have been saved.",
+            title: "Profile saved",
+            description: "Your merchant details have been updated.",
           });
         },
         onError: (err: any) => {
           toast({
-            title: "Update Failed",
+            title: "Update failed",
             description: err?.message || "Could not update profile.",
             variant: "destructive",
           });
-        }
+        },
       }
     );
   };
@@ -88,17 +89,17 @@ export default function Settings() {
         onSuccess: () => {
           securityForm.reset();
           toast({
-            title: "Password Updated",
-            description: "Your password has been changed successfully.",
+            title: "Password updated",
+            description: "Your account password has been changed.",
           });
         },
         onError: (err: any) => {
           toast({
-            title: "Security Update Failed",
+            title: "Update failed",
             description: err?.message || "Could not change password.",
             variant: "destructive",
           });
-        }
+        },
       }
     );
   };
@@ -107,70 +108,61 @@ export default function Settings() {
 
   return (
     <AppLayout>
-      <div className="workspace-page settings-page flex-1 space-y-6 sm:space-y-8 p-4 sm:p-8 max-w-4xl mx-auto w-full">
-        {/* Header */}
-        <div className="workspace-page-header pb-2 border-b border-border/60">
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="page-kicker text-[11px] font-bold uppercase tracking-wider text-primary px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20">
-              Account
-            </span>
-            <span className="text-xs text-muted-foreground">• Profile and security</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-            Business and account settings
+      <div className="workspace-page flex-1 space-y-6 p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full">
+        <div className="workspace-page-header">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            Settings
           </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Update the business details customers see and manage your account security.
+          <p className="text-sm text-muted-foreground mt-1">
+            Manage the business details shown on checkout pages and update your password.
           </p>
         </div>
 
-        <Tabs defaultValue="profile" className="space-y-6">
-          <TabsList className="bg-card border border-border p-1 rounded-2xl h-11 w-full sm:w-auto inline-flex">
-            <TabsTrigger 
-              value="profile" 
-              className="rounded-xl px-4 text-xs font-bold gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all"
+        <Tabs defaultValue="profile" className="space-y-5">
+          <TabsList className="bg-muted border border-border p-1 rounded-lg h-9 inline-flex">
+            <TabsTrigger
+              value="profile"
+              className="rounded-md px-3 h-7 text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
             >
-              <Building className="h-4 w-4" />
-              <span>Business profile</span>
+              Business profile
             </TabsTrigger>
-            <TabsTrigger 
-              value="security" 
-              className="rounded-xl px-4 text-xs font-bold gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all"
+            <TabsTrigger
+              value="security"
+              className="rounded-md px-3 h-7 text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
             >
-              <Shield className="h-4 w-4" />
-              <span>Password and security</span>
+              Security
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="profile" className="space-y-4">
-            <Card className="glass-card rounded-2xl overflow-hidden shadow-sm">
-              <CardHeader className="p-5 sm:p-6 pb-3 border-b border-border/60">
-                <CardTitle className="text-base font-bold text-foreground">Business Details</CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  This business name and UPI ID will be rendered on all customer payment screens.
-                </CardDescription>
-              </CardHeader>
-              
+          <TabsContent value="profile">
+            <div className="rounded-xl bg-card border border-border overflow-hidden">
+              <div className="px-5 sm:px-6 py-4 border-b border-border">
+                <h2 className="text-sm font-semibold text-foreground">Business details</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Displayed to customers on every hosted UPI payment page.
+                </p>
+              </div>
+
               <Form {...profileForm}>
                 <form onSubmit={profileForm.handleSubmit(onProfileSubmit)}>
-                  <CardContent className="space-y-4 p-5 sm:p-6">
+                  <div className="p-5 sm:p-6 space-y-4">
                     <FormField
                       control={profileForm.control}
                       name="businessName"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-xs font-semibold">Business Name</FormLabel>
+                          <FormLabel className="text-xs font-medium">Business name</FormLabel>
                           <FormControl>
-                            <Input 
-                              {...field} 
-                              disabled={updateMutation.isPending} 
-                              className="h-10 rounded-xl bg-muted/40 font-semibold" 
+                            <Input
+                              {...field}
+                              disabled={updateMutation.isPending}
+                              className="h-10 rounded-lg bg-background text-sm"
                             />
                           </FormControl>
                           <FormDescription className="text-[11px]">
-                            Brand name shown to payers during UPI intent checkout.
+                            Name shown to customers during UPI checkout.
                           </FormDescription>
-                          <FormMessage className="text-[11px]" />
+                          <FormMessage className="text-xs" />
                         </FormItem>
                       )}
                     />
@@ -180,101 +172,106 @@ export default function Settings() {
                       name="upiId"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-xs font-semibold">Recipient UPI ID (VPA)</FormLabel>
+                          <FormLabel className="text-xs font-medium">Recipient UPI ID (VPA)</FormLabel>
                           <FormControl>
-                            <Input 
-                              {...field} 
-                              disabled={updateMutation.isPending} 
-                              className="h-10 rounded-xl font-mono text-xs bg-muted/40 font-semibold text-primary" 
+                            <Input
+                              {...field}
+                              disabled={updateMutation.isPending}
+                              className="h-10 rounded-lg font-mono text-sm bg-background"
                             />
                           </FormControl>
                           <FormDescription className="text-[11px]">
-                            Destination virtual payment address for all inbound UPI transactions.
+                            Virtual payment address where customer transfers settle directly.
                           </FormDescription>
-                          <FormMessage className="text-[11px]" />
+                          <FormMessage className="text-xs" />
                         </FormItem>
                       )}
                     />
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border">
                       <FormField
                         control={profileForm.control}
                         name="phone"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-xs font-semibold">Registered Phone</FormLabel>
+                            <FormLabel className="text-xs font-medium text-muted-foreground">
+                              Registered phone
+                            </FormLabel>
                             <FormControl>
-                              <Input 
-                                {...field} 
-                                readOnly 
-                                disabled 
-                                className="h-10 rounded-xl bg-muted/60 text-muted-foreground cursor-not-allowed font-mono text-xs" 
+                              <Input
+                                {...field}
+                                readOnly
+                                disabled
+                                className="h-10 rounded-lg bg-muted/50 text-muted-foreground font-mono text-xs tabular-nums"
                               />
                             </FormControl>
-                            <FormDescription className="text-[10px]">
-                              Verified during account creation.
-                            </FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
 
                       <div className="space-y-2">
-                        <label className="text-xs font-semibold text-muted-foreground">Account Email</label>
-                        <Input 
-                          value={merchant.email} 
-                          readOnly 
-                          disabled 
-                          className="h-10 rounded-xl bg-muted/60 text-muted-foreground cursor-not-allowed font-mono text-xs" 
+                        <label className="text-xs font-medium text-muted-foreground block">
+                          Account email
+                        </label>
+                        <Input
+                          value={merchant.email}
+                          readOnly
+                          disabled
+                          className="h-10 rounded-lg bg-muted/50 text-muted-foreground font-mono text-xs"
                         />
-                        <p className="text-[10px] text-muted-foreground">Login credential.</p>
                       </div>
                     </div>
-                  </CardContent>
+                  </div>
 
-                  <CardFooter className="border-t border-border/60 bg-muted/20 p-4 sm:p-5 flex justify-end">
-                    <Button 
-                      type="submit" 
-                      disabled={updateMutation.isPending} 
-                      className="h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs gap-1.5 shadow-md shadow-primary/20"
+                  <div className="px-5 sm:px-6 py-4 bg-muted/25 border-t border-border flex justify-end">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={updateMutation.isPending}
+                      className="h-9 px-4 rounded-lg text-xs font-medium gap-1.5"
                     >
-                      {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                      <span>Save Changes</span>
+                      {updateMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Save className="h-3.5 w-3.5" />
+                      )}
+                      <span>Save changes</span>
                     </Button>
-                  </CardFooter>
+                  </div>
                 </form>
               </Form>
-            </Card>
+            </div>
           </TabsContent>
 
-          <TabsContent value="security" className="space-y-4">
-            <Card className="glass-card rounded-2xl overflow-hidden shadow-sm">
-              <CardHeader className="p-5 sm:p-6 pb-3 border-b border-border/60">
-                <CardTitle className="text-base font-bold text-foreground">Password & Auth</CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  Rotate your dashboard access password regularly to protect your account.
-                </CardDescription>
-              </CardHeader>
+          <TabsContent value="security">
+            <div className="rounded-xl bg-card border border-border overflow-hidden">
+              <div className="px-5 sm:px-6 py-4 border-b border-border">
+                <h2 className="text-sm font-semibold text-foreground">Password</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Use a strong, unique password for your merchant account.
+                </p>
+              </div>
 
               <Form {...securityForm}>
                 <form onSubmit={securityForm.handleSubmit(onSecuritySubmit)}>
-                  <CardContent className="space-y-4 p-5 sm:p-6">
+                  <div className="p-5 sm:p-6 space-y-4">
                     <FormField
                       control={securityForm.control}
                       name="currentPassword"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-xs font-semibold">Current Password</FormLabel>
+                          <FormLabel className="text-xs font-medium">Current password</FormLabel>
                           <FormControl>
-                            <Input 
-                              type="password" 
+                            <Input
+                              type="password"
                               placeholder="••••••••••••"
-                              {...field} 
-                              disabled={updateMutation.isPending} 
-                              className="h-10 rounded-xl bg-muted/40 font-mono" 
+                              {...field}
+                              disabled={updateMutation.isPending}
+                              className="h-10 rounded-lg bg-background text-sm"
                             />
                           </FormControl>
-                          <FormMessage className="text-[11px]" />
+                          <FormMessage className="text-xs" />
                         </FormItem>
                       )}
                     />
@@ -284,35 +281,42 @@ export default function Settings() {
                       name="newPassword"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-xs font-semibold">New Password (Min 8 Characters)</FormLabel>
+                          <FormLabel className="text-xs font-medium">
+                            New password (min 8 characters)
+                          </FormLabel>
                           <FormControl>
-                            <Input 
-                              type="password" 
+                            <Input
+                              type="password"
                               placeholder="••••••••••••"
-                              {...field} 
-                              disabled={updateMutation.isPending} 
-                              className="h-10 rounded-xl bg-muted/40 font-mono" 
+                              {...field}
+                              disabled={updateMutation.isPending}
+                              className="h-10 rounded-lg bg-background text-sm"
                             />
                           </FormControl>
-                          <FormMessage className="text-[11px]" />
+                          <FormMessage className="text-xs" />
                         </FormItem>
                       )}
                     />
-                  </CardContent>
+                  </div>
 
-                  <CardFooter className="border-t border-border/60 bg-muted/20 p-4 sm:p-5 flex justify-end">
-                    <Button 
-                      type="submit" 
-                      disabled={updateMutation.isPending} 
-                      className="h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs gap-1.5 shadow-md shadow-primary/20"
+                  <div className="px-5 sm:px-6 py-4 bg-muted/25 border-t border-border flex justify-end">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={updateMutation.isPending}
+                      className="h-9 px-4 rounded-lg text-xs font-medium gap-1.5"
                     >
-                      {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-                      <span>Update Password</span>
+                      {updateMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Lock className="h-3.5 w-3.5" />
+                      )}
+                      <span>Update password</span>
                     </Button>
-                  </CardFooter>
+                  </div>
                 </form>
               </Form>
-            </Card>
+            </div>
           </TabsContent>
         </Tabs>
       </div>

@@ -1,1666 +1,612 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Copy,
+  FlaskConical,
+  KeyRound,
+  Moon,
+  ShieldCheck,
+  Smartphone,
+  Sun,
+  LayoutDashboard,
+  RefreshCw,
+} from "lucide-react";
+import { BsQrCode } from "react-icons/bs";
+import { Button } from "@/components/ui/button";
+
+const REQUEST_SNIPPET = `curl -X POST https://your-domain.com/api/payments \\
+  -H "X-API-Key: sk_live_your_secret_key" \\
+  -H "Content-Type: application/json" \\
+  -H "Idempotency-Key: order_1042" \\
+  -d '{
+    "amount": 49900,
+    "orderId": "ORD-1042",
+    "description": "Pro Plan — Monthly"
+  }'`;
+
+const RESPONSE_SNIPPET = `{
+  "transactionId": "TXN_20261017_89AB12CD",
+  "orderId": "ORD-1042",
+  "amount": 49900,
+  "status": "PENDING",
+  "paymentUrl": "https://your-domain.com/pay/TXN_20261017_89AB12CD"
+}`;
+
+const FLOW_STEPS = [
+  {
+    number: "01",
+    title: "Create a payment link",
+    description:
+      "Call POST /api/payments with an amount in paise, an order ID, and an optional return URL — or create one straight from the dashboard.",
+  },
+  {
+    number: "02",
+    title: "Customer pays with any UPI app",
+    description:
+      "Free Pi renders a hosted checkout page with a scannable QR code and deep link for Google Pay, PhonePe, Paytm, and BHIM.",
+  },
+  {
+    number: "03",
+    title: "UTR submitted and verified",
+    description:
+      "Customers enter their UTR reference after paying. You review and confirm or reject each request directly inside the dashboard.",
+  },
+];
+
+const ROADMAP_ITEMS = [
+  {
+    title: "Hosted checkout & dynamic UPI QR",
+    note: "Available",
+    description: "Generate scannable QR codes and mobile UPI deep links directly to your VPA.",
+  },
+  {
+    title: "API Playground & live checkout tester",
+    note: "Available",
+    description: "Test live payment creation with your secret key and inspect cURL and JSON responses.",
+  },
+  {
+    title: "Automated bank statement matching",
+    note: "Planned",
+    description: "Optional helpers to assist merchants reconciling submitted UTR numbers faster.",
+  },
+  {
+    title: "Signed payment webhooks",
+    note: "Planned",
+    description: "HTTP callbacks when a merchant confirms or rejects a submitted UTR.",
+  },
+];
+
+const FAQS = [
+  {
+    question: "Does Free Pi hold my money or charge transaction fees?",
+    answer:
+      "No. Every payment link encodes your own UPI ID (VPA), so funds move directly between your customer's bank account and yours with zero platform commission.",
+  },
+  {
+    question: "Are payments automatically verified by a bank?",
+    answer:
+      "No. Free Pi is an open-source self-verification tool. Customers submit their 12-digit UTR after paying, and you confirm or reject it from your dashboard after checking your bank app.",
+  },
+  {
+    question: "Can I test the API before wiring it into my backend?",
+    answer:
+      "Yes. Open the API Playground, enter your secret key and amount, and inspect the exact cURL request and JSON response before launching checkout.",
+  },
+];
+
+const UPI_APPS = ["Google Pay", "PhonePe", "Paytm", "BHIM", "Amazon Pay", "Cred UPI"];
 
 export default function Landing() {
+  const [copiedBlock, setCopiedBlock] = useState<"request" | "response" | null>(null);
+  const [activeTab, setActiveTab] = useState<"request" | "response">("request");
+  const [isDark, setIsDark] = useState(() => {
+    try {
+      return localStorage.getItem("fp_theme") === "dark";
+    } catch {
+      return false;
+    }
+  });
+
   useEffect(() => {
-    const navbar = document.getElementById("navbar");
-    const handleScroll = () => {
-      if (window.scrollY > 10) {
-        navbar?.classList.add("scrolled");
-      } else {
-        navbar?.classList.remove("scrolled");
-      }
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    try {
+      localStorage.setItem("fp_theme", isDark ? "dark" : "light");
+    } catch {
+      // ignore storage errors
+    }
+    document.documentElement.classList.toggle("dark", isDark);
+  }, [isDark]);
+
+  const handleCopy = (kind: "request" | "response") => {
+    const text = kind === "request" ? REQUEST_SNIPPET : RESPONSE_SNIPPET;
+    navigator.clipboard.writeText(text);
+    setCopiedBlock(kind);
+    setTimeout(() => setCopiedBlock(null), 1800);
+  };
 
   return (
-    <div className="landing-page">
-      <style dangerouslySetInnerHTML={{__html: `
-        .landing-page {
-            --bg: #060913;
-            --card-bg: #101923;
-            --border: rgba(218, 230, 231, 0.12);
-            --border-hover: rgba(112, 220, 180, 0.42);
-            --primary: #78d9b1;
-            --primary-hover: #91e4c1;
-            --text: #f4f5f2;
-            --text-muted: #aab6b8;
-            --accent: #78d9b1;
-            min-height: 100vh;
-            overflow: hidden;
-            background: #0a1116;
-            color: var(--text);
-            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-            line-height: 1.6;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        .landing-page * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        .landing-page a {
-            text-decoration: none;
-            color: inherit;
-        }
-
-        .landing-page .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 24px;
-        }
-
-        /* Navbar */
-        .landing-page .navbar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 72px;
-            z-index: 100;
-            transition: all 0.3s ease;
-            border-bottom: 1px solid transparent;
-        }
-
-        .landing-page .navbar.scrolled {
-            background-color: rgba(10, 22, 18, 0.8);
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--border);
-        }
-
-        .landing-page .nav-content {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            height: 100%;
-        }
-
-        .landing-page .logo {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-weight: 700;
-            font-size: 1.25rem;
-        }
-
-        .landing-page .nav-links {
-            display: flex;
-            gap: 16px;
-            align-items: center;
-        }
-
-        /* Buttons */
-        .landing-page .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 10px 18px;
-            border-radius: 8px;
-            font-weight: 600;
-            font-size: 0.95rem;
-            transition: all 0.2s ease;
-            border: 1px solid transparent;
-            cursor: pointer;
-        }
-
-        .landing-page .btn-primary {
-            background-color: var(--primary);
-            color: #0A1612;
-        }
-
-        .landing-page .btn-primary:hover {
-            background-color: var(--primary-hover);
-        }
-
-        .landing-page .btn-ghost {
-            background-color: transparent;
-            color: var(--text);
-        }
-
-        .landing-page .btn-ghost:hover {
-            background-color: rgba(255, 255, 255, 0.05);
-        }
-
-        .landing-page .btn-outline {
-            background-color: transparent;
-            color: var(--text);
-            border-color: var(--border);
-        }
-
-        .landing-page .btn-outline:hover {
-            border-color: var(--border-hover);
-            background-color: rgba(255, 255, 255, 0.02);
-        }
-
-        /* Hero */
-        .landing-page .hero {
-            padding: 160px 0 80px;
-            text-align: center;
-        }
-
-        .landing-page .hero h1 {
-            font-size: clamp(2.5rem, 5vw, 4.5rem);
-            font-weight: 700;
-            line-height: 1.1;
-            letter-spacing: -0.02em;
-            margin-bottom: 24px;
-            max-width: 900px;
-            margin-inline: auto;
-        }
-
-        .landing-page .hero p {
-            font-size: 1.25rem;
-            color: var(--text-muted);
-            max-width: 700px;
-            margin: 0 auto 40px;
-        }
-
-        .landing-page .hero-btns {
-            display: flex;
-            gap: 16px;
-            justify-content: center;
-            margin-bottom: 60px;
-        }
-
-        .landing-page .hero .btn {
-            padding: 14px 28px;
-            font-size: 1.05rem;
-        }
-
-        .landing-page .app-logos {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 24px;
-            flex-wrap: wrap;
-            opacity: 0.7;
-        }
-
-        .landing-page .app-logos p {
-            width: 100%;
-            font-size: 0.9rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 16px;
-            color: var(--text-muted);
-        }
-
-        .landing-page .app-logo {
-            height: 32px;
-            width: auto;
-            filter: grayscale(1) brightness(2);
-        }
-
-        /* Sections common */
-        .landing-page section {
-            padding: 80px 0;
-        }
-
-        .landing-page .section-header {
-            text-align: center;
-            margin-bottom: 60px;
-        }
-
-        .landing-page .section-header h2 {
-            font-size: 2.5rem;
-            font-weight: 700;
-            margin-bottom: 16px;
-        }
-
-        .landing-page .section-header p {
-            color: var(--text-muted);
-            font-size: 1.1rem;
-        }
-
-        /* Cards */
-        .landing-page .card {
-            background-color: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 32px;
-            transition: border-color 0.2s ease, transform 0.2s ease;
-        }
-
-        .landing-page .card:hover {
-            border-color: var(--border-hover);
-        }
-
-        /* How it works */
-        .landing-page .steps-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 24px;
-        }
-
-        .landing-page .step-card {
-            position: relative;
-        }
-
-        .landing-page .step-number {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            background-color: rgba(255, 255, 255, 0.1);
-            font-size: 0.9rem;
-            font-weight: 600;
-            margin-bottom: 20px;
-        }
-
-        .landing-page .step-card h3 {
-            font-size: 1.25rem;
-            margin-bottom: 12px;
-        }
-
-        .landing-page .step-card p {
-            color: var(--text-muted);
-            font-size: 0.95rem;
-        }
-
-        /* API Preview */
-        .landing-page .api-preview {
-            display: grid;
-            grid-template-columns: 1fr 1.2fr;
-            gap: 60px;
-            align-items: center;
-        }
-
-        .landing-page .api-content h2 {
-            font-size: 2.5rem;
-            font-weight: 700;
-            margin-bottom: 20px;
-        }
-
-        .landing-page .api-content p {
-            color: var(--text-muted);
-            margin-bottom: 32px;
-            font-size: 1.1rem;
-        }
-
-        .landing-page .code-block {
-            background-color: #0d1412;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 24px;
-            font-family: monospace;
-            font-size: 0.9rem;
-            overflow-x: auto;
-        }
-
-        .landing-page .code-header {
-            color: var(--text-muted);
-            margin-bottom: 16px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid var(--border);
-            font-weight: 600;
-        }
-
-        .landing-page .token.key { color: #c084fc; }
-        .landing-page .token.string { color: #818cf8; }
-        .landing-page .token.number { color: #34d399; }
-        .landing-page .token.comment { color: var(--text-muted); }
-
-        /* Features */
-        .landing-page .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 24px;
-        }
-
-        .landing-page .feature-icon {
-            width: 48px;
-            height: 48px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background-color: rgba(255, 255, 255, 0.05);
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-
-        .landing-page .features-grid h3 {
-            font-size: 1.25rem;
-            margin-bottom: 12px;
-        }
-
-        .landing-page .features-grid p {
-            color: var(--text-muted);
-            font-size: 0.95rem;
-        }
-
-        /* Supported Apps */
-        .landing-page .apps-badges {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 16px;
-        }
-
-        .landing-page .app-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 12px 24px;
-            background-color: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 999px;
-            font-weight: 500;
-        }
-
-        /* Roadmap */
-        .landing-page .roadmap-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 24px;
-        }
-
-        .landing-page .roadmap-card {
-            position: relative;
-        }
-
-        .landing-page .badge-soon {
-            position: absolute;
-            top: 24px;
-            right: 24px;
-            background-color: rgba(255, 255, 255, 0.1);
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: var(--text-muted);
-        }
-
-        /* FAQ */
-        .landing-page .faq-list {
-            max-width: 800px;
-            margin: 0 auto;
-        }
-
-        .landing-page .faq-item {
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            margin-bottom: 16px;
-            background-color: var(--card-bg);
-            overflow: hidden;
-        }
-
-        .landing-page .faq-question {
-            padding: 24px;
-            font-size: 1.1rem;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .landing-page .faq-answer {
-            padding: 0 24px;
-            max-height: 0;
-            overflow: hidden;
-            transition: all 0.3s ease;
-            color: var(--text-muted);
-        }
-
-        .landing-page .faq-item.active .faq-answer {
-            padding-bottom: 24px;
-            max-height: 200px;
-        }
-
-        .landing-page .faq-icon {
-            transition: transform 0.3s ease;
-        }
-
-        .landing-page .faq-item.active .faq-icon {
-            transform: rotate(45deg);
-        }
-
-        /* Final CTA */
-        .landing-page .final-cta {
-            text-align: center;
-            padding: 100px 0;
-            background-color: var(--card-bg);
-            border-top: 1px solid var(--border);
-            border-bottom: 1px solid var(--border);
-        }
-
-        .landing-page .final-cta h2 {
-            font-size: 3rem;
-            margin-bottom: 16px;
-        }
-
-        .landing-page .final-cta p {
-            color: var(--text-muted);
-            font-size: 1.2rem;
-            margin-bottom: 40px;
-        }
-
-        .landing-page .final-cta .btn {
-            padding: 16px 32px;
-            font-size: 1.1rem;
-        }
-
-        /* Footer */
-        .landing-page footer {
-            padding: 60px 0 40px;
-            background-color: var(--bg);
-        }
-
-        .landing-page .footer-content {
-            display: grid;
-            grid-template-columns: 1fr 2fr 1fr;
-            gap: 40px;
-            margin-bottom: 60px;
-        }
-
-        .landing-page .footer-logo {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-weight: 700;
-            font-size: 1.2rem;
-            margin-bottom: 16px;
-        }
-
-        .landing-page .footer-tagline {
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-
-        .landing-page .footer-links {
-            display: flex;
-            justify-content: center;
-            gap: 40px;
-        }
-
-        .landing-page .footer-col h4 {
-            font-size: 0.9rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--text-muted);
-            margin-bottom: 20px;
-        }
-
-        .landing-page .footer-col ul {
-            list-style: none;
-        }
-
-        .landing-page .footer-col ul li {
-            margin-bottom: 12px;
-        }
-
-        .landing-page .footer-col ul a {
-            color: var(--text);
-            font-size: 0.95rem;
-            transition: color 0.2s;
-        }
-
-        .landing-page .footer-col ul a:hover {
-            color: var(--primary);
-        }
-
-        .landing-page .footer-right {
-            text-align: right;
-        }
-
-        .landing-page .footer-right p {
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            margin-bottom: 16px;
-        }
-
-        .landing-page .footer-bottom {
-            text-align: center;
-            padding-top: 32px;
-            border-top: 1px solid var(--border);
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-
-        /* Responsive */
-        @media (max-width: 900px) {
-            .landing-page .api-preview {
-                grid-template-columns: 1fr;
-            }
-            .landing-page .footer-content {
-                grid-template-columns: 1fr;
-                text-align: center;
-            }
-            .landing-page .footer-links {
-                flex-direction: column;
-                gap: 24px;
-            }
-            .landing-page .footer-right {
-                text-align: center;
-            }
-            .landing-page .footer-logo {
-                justify-content: center;
-            }
-        }
-
-        @media (max-width: 600px) {
-            .landing-page .hero h1 { font-size: 2.2rem; }
-            .landing-page .hero-btns {
-                flex-direction: column;
-            }
-        }
-
-        .landing-page {
-            --container-width: 1240px;
-            background-image: radial-gradient(ellipse at 78% 12%, rgba(68, 131, 111, 0.12), transparent 32rem);
-        }
-
-        .landing-page .container {
-            max-width: var(--container-width);
-            padding-inline: clamp(20px, 5vw, 64px);
-        }
-
-        .landing-page .skip-link {
-            position: absolute;
-            z-index: 101;
-            top: 12px;
-            left: 12px;
-            padding: 10px 14px;
-            transform: translateY(-160%);
-            border-radius: 6px;
-            background: var(--primary);
-            color: #09130f;
-            font-weight: 700;
-        }
-
-        .landing-page .skip-link:focus {
-            transform: translateY(0);
-        }
-
-        .landing-page .navbar {
-            height: 76px;
-            background: rgba(10, 17, 22, 0.72);
-            backdrop-filter: blur(18px);
-            border-bottom-color: var(--border);
-        }
-
-        .landing-page .navbar.scrolled {
-            background: rgba(10, 17, 22, 0.92);
-        }
-
-        .landing-page .logo {
-            gap: 10px;
-            font-size: 1.1rem;
-            letter-spacing: -0.04em;
-        }
-
-        .landing-page .logo svg,
-        .landing-page .footer-logo svg {
-            color: var(--primary);
-        }
-
-        .landing-page .btn {
-            min-height: 44px;
-            border-radius: 7px;
-            transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
-        }
-
-        .landing-page .btn:hover {
-            transform: translateY(-1px);
-        }
-
-        .landing-page .btn:active {
-            transform: translateY(1px) scale(0.99);
-        }
-
-        .landing-page a:focus-visible,
-        .landing-page summary:focus-visible {
-            outline: 2px solid var(--primary);
-            outline-offset: 4px;
-        }
-
-        .landing-page .btn-primary {
-            background: var(--primary);
-            color: #0b1712;
-        }
-
-        .landing-page .btn-primary:hover {
-            background: var(--primary-hover);
-        }
-
-        .landing-page .btn-outline {
-            border-color: rgba(218, 230, 231, 0.22);
-        }
-
-        .landing-page .btn-outline:hover {
-            border-color: var(--border-hover);
-            background: rgba(120, 217, 177, 0.06);
-        }
-
-        .landing-page .hero {
-            position: relative;
-            padding: clamp(132px, 16vw, 192px) 0 104px;
-            text-align: left;
-        }
-
-        .landing-page .hero::before {
-            position: absolute;
-            top: 19%;
-            right: -17rem;
-            width: 40rem;
-            height: 40rem;
-            border: 1px solid rgba(120, 217, 177, 0.09);
-            border-radius: 50%;
-            content: "";
-            pointer-events: none;
-        }
-
-        .landing-page .hero-layout {
-            position: relative;
-            display: grid;
-            grid-template-columns: minmax(0, 1.02fr) minmax(360px, 0.98fr);
-            gap: clamp(40px, 7vw, 96px);
-            align-items: center;
-        }
-
-        .landing-page .hero-copy {
-            max-width: 610px;
-        }
-
-        .landing-page .eyebrow {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 24px;
-            color: #b7c6c2;
-            font-size: 0.78rem;
-            font-weight: 600;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-        }
-
-        .landing-page .eyebrow::before {
-            width: 22px;
-            height: 1px;
-            background: var(--primary);
-            content: "";
-        }
-
-        .landing-page .hero h1 {
-            max-width: 650px;
-            margin: 0 0 22px;
-            font-size: clamp(3.1rem, 6vw, 5.65rem);
-            font-weight: 600;
-            letter-spacing: -0.075em;
-            line-height: 0.99;
-            text-wrap: balance;
-        }
-
-        .landing-page .hero h1 em {
-            color: var(--primary);
-            font-style: normal;
-        }
-
-        .landing-page .hero-copy > p {
-            max-width: 56ch;
-            margin: 0 0 30px;
-            color: var(--text-muted);
-            font-size: 1.04rem;
-            line-height: 1.8;
-            text-wrap: pretty;
-        }
-
-        .landing-page .hero-copy > p strong {
-            color: #e2e8e3;
-            font-weight: 600;
-        }
-
-        .landing-page .hero-btns {
-            justify-content: flex-start;
-            gap: 12px;
-            margin-bottom: 34px;
-        }
-
-        .landing-page .hero .btn {
-            padding: 13px 21px;
-            font-size: 0.94rem;
-        }
-
-        .landing-page .app-logos {
-            justify-content: flex-start;
-            gap: 13px;
-            color: #9ba9a8;
-            font-size: 0.82rem;
-            opacity: 1;
-        }
-
-        .landing-page .app-logos p {
-            width: auto;
-            margin: 0 10px 0 0;
-            color: #7f9190;
-            font-size: 0.69rem;
-            letter-spacing: 0.11em;
-        }
-
-        .landing-page .app-logos span {
-            color: #bac4c2 !important;
-        }
-
-        .landing-page .payment-preview {
-            position: relative;
-            max-width: 480px;
-            justify-self: end;
-            padding: 14px;
-            border: 1px solid rgba(218, 230, 231, 0.13);
-            border-radius: 17px;
-            background: linear-gradient(145deg, rgba(28, 42, 47, 0.94), rgba(15, 25, 31, 0.96));
-            box-shadow: 0 34px 88px rgba(0, 0, 0, 0.33), inset 0 1px rgba(255, 255, 255, 0.06);
-            transform: rotate(1.2deg);
-        }
-
-        .landing-page .preview-topbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 8px 8px 16px;
-            color: #9aa9a8;
-            font-size: 0.72rem;
-        }
-
-        .landing-page .preview-dots {
-            display: flex;
-            gap: 5px;
-        }
-
-        .landing-page .preview-dots span {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #71817e;
-        }
-
-        .landing-page .preview-window {
-            padding: clamp(23px, 4vw, 40px);
-            border: 1px solid rgba(218, 230, 231, 0.1);
-            border-radius: 11px;
-            background: #f1f4ef;
-            color: #162320;
-        }
-
-        .landing-page .preview-brand {
-            display: flex;
-            align-items: center;
-            gap: 9px;
-            color: #44544f;
-            font-size: 0.78rem;
-            font-weight: 600;
-        }
-
-        .landing-page .preview-mark {
-            display: grid;
-            width: 27px;
-            height: 27px;
-            place-items: center;
-            border-radius: 7px;
-            background: #dcefe5;
-            color: #18714e;
-            font-size: 0.75rem;
-            font-weight: 700;
-        }
-
-        .landing-page .preview-label {
-            margin: 30px 0 2px;
-            color: #73817b;
-            font-size: 0.77rem;
-        }
-
-        .landing-page .preview-amount {
-            color: #13201c;
-            font-size: clamp(2.25rem, 4.5vw, 3.3rem);
-            font-weight: 600;
-            letter-spacing: -0.07em;
-            line-height: 1.15;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .landing-page .preview-divider {
-            height: 1px;
-            margin: 22px 0;
-            background: #dfe6e0;
-        }
-
-        .landing-page .preview-order {
-            display: flex;
-            justify-content: space-between;
-            gap: 16px;
-            color: #687771;
-            font-size: 0.77rem;
-        }
-
-        .landing-page .preview-order strong {
-            color: #25332e;
-            font-weight: 600;
-        }
-
-        .landing-page .preview-steps {
-            display: grid;
-            gap: 11px;
-            margin-top: 22px;
-        }
-
-        .landing-page .preview-step {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            color: #52615a;
-            font-size: 0.74rem;
-        }
-
-        .landing-page .preview-check {
-            display: grid;
-            width: 21px;
-            height: 21px;
-            flex: 0 0 21px;
-            place-items: center;
-            border-radius: 50%;
-            background: #dcefe5;
-            color: #18714e;
-            font-size: 0.7rem;
-            font-weight: 700;
-        }
-
-        .landing-page .preview-status {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 23px;
-            padding: 12px 13px;
-            border-radius: 7px;
-            background: #e6eee8;
-            color: #52615a;
-            font-size: 0.72rem;
-        }
-
-        .landing-page .preview-status strong {
-            color: #9b6a25;
-            font-weight: 600;
-        }
-
-        .landing-page section {
-            padding: clamp(72px, 9vw, 118px) 0;
-            scroll-margin-top: 72px;
-        }
-
-        .landing-page .section-header {
-            max-width: 660px;
-            margin: 0 0 40px;
-            text-align: left;
-        }
-
-        .landing-page .section-header h2,
-        .landing-page .api-content h2 {
-            margin-bottom: 12px;
-            font-size: clamp(2rem, 4vw, 3.2rem);
-            font-weight: 600;
-            letter-spacing: -0.06em;
-            line-height: 1.08;
-            text-wrap: balance;
-        }
-
-        .landing-page .section-header p,
-        .landing-page .api-content p {
-            max-width: 58ch;
-            color: var(--text-muted);
-            font-size: 1rem;
-            line-height: 1.75;
-        }
-
-        .landing-page .card {
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            background: linear-gradient(145deg, rgba(23, 36, 42, 0.78), rgba(14, 24, 30, 0.78));
-            padding: 27px;
-            transition: border-color 200ms ease, transform 200ms ease, background-color 200ms ease;
-        }
-
-        .landing-page .card:hover {
-            transform: translateY(-3px);
-            border-color: var(--border-hover);
-        }
-
-        .landing-page .step-number {
-            width: 36px;
-            height: 36px;
-            border: 1px solid rgba(120, 217, 177, 0.22);
-            border-radius: 8px;
-            background: rgba(120, 217, 177, 0.08);
-            color: var(--primary);
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.78rem;
-        }
-
-        .landing-page .step-card h3,
-        .landing-page .features-grid h3,
-        .landing-page .roadmap-card h3 {
-            margin-bottom: 10px;
-            font-size: 1.08rem;
-            font-weight: 600;
-            letter-spacing: -0.025em;
-        }
-
-        .landing-page .step-card p,
-        .landing-page .features-grid p,
-        .landing-page .roadmap-card p {
-            max-width: 44ch;
-            color: var(--text-muted);
-            font-size: 0.88rem;
-            line-height: 1.75;
-        }
-
-        .landing-page #how-it-works .steps-grid {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 15px;
-        }
-
-        .landing-page .api-preview {
-            grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-            gap: clamp(36px, 7vw, 92px);
-        }
-
-        .landing-page .api-content p {
-            margin-bottom: 27px;
-        }
-
-        .landing-page .code-block {
-            border-color: var(--border);
-            border-radius: 10px;
-            background: #10191f;
-            box-shadow: 0 26px 62px rgba(0, 0, 0, 0.2);
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.76rem;
-            line-height: 1.85;
-        }
-
-        .landing-page .token.key { color: #9ad9bd; }
-        .landing-page .token.string { color: #d5b58c; }
-        .landing-page .token.number { color: #c7d49e; }
-
-        .landing-page .features-grid {
-            grid-template-columns: repeat(12, minmax(0, 1fr));
-            gap: 14px;
-        }
-
-        .landing-page .features-grid > .card {
-            grid-column: span 4;
-        }
-
-        .landing-page .features-grid > .card:first-child {
-            grid-column: span 8;
-        }
-
-        .landing-page .feature-icon {
-            width: 40px;
-            height: 40px;
-            margin-bottom: 22px;
-            border: 1px solid rgba(120, 217, 177, 0.16);
-            border-radius: 8px;
-            background: rgba(120, 217, 177, 0.07);
-            color: var(--primary);
-        }
-
-        .landing-page .apps-badges {
-            justify-content: flex-start;
-            gap: 10px;
-        }
-
-        .landing-page .app-badge {
-            padding: 10px 15px;
-            border-radius: 6px;
-            background: rgba(255, 255, 255, 0.025);
-            color: #c1ccca;
-            font-size: 0.82rem;
-        }
-
-        .landing-page .badge-soon {
-            top: 22px;
-            right: 22px;
-            border-radius: 4px;
-            background: rgba(120, 217, 177, 0.09);
-            color: #a9d9c4;
-            letter-spacing: 0.02em;
-        }
-
-        .landing-page .faq-list {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px 30px;
-            max-width: 100%;
-        }
-
-        .landing-page .faq-item {
-            margin: 0;
-            border: 0;
-            border-bottom: 1px solid var(--border);
-            border-radius: 0;
-            background: transparent;
-        }
-
-        .landing-page .faq-question {
-            min-height: 66px;
-            padding: 15px 2px;
-            list-style: none;
-            color: #e4e9e5;
-            font-size: 0.96rem;
-            cursor: pointer;
-        }
-
-        .landing-page .faq-question::-webkit-details-marker {
-            display: none;
-        }
-
-        .landing-page .faq-answer {
-            max-height: none;
-            padding: 0 28px 0 2px;
-            color: var(--text-muted);
-            font-size: 0.88rem;
-            line-height: 1.75;
-            transition: padding 180ms ease;
-        }
-
-        .landing-page .faq-item[open] .faq-answer {
-            padding-bottom: 18px;
-        }
-
-        .landing-page .faq-icon {
-            color: var(--primary);
-            font-size: 1.3rem;
-            font-weight: 400;
-            transition: transform 180ms ease;
-        }
-
-        .landing-page .faq-item[open] .faq-icon {
-            transform: rotate(45deg);
-        }
-
-        .landing-page .final-cta {
-            padding: clamp(70px, 10vw, 118px) 0;
-            border: 0;
-            background: radial-gradient(ellipse at 50% 0%, rgba(71, 131, 109, 0.14), transparent 55%), #10191e;
-            text-align: left;
-        }
-
-        .landing-page .final-cta h2 {
-            max-width: 730px;
-            font-size: clamp(2.3rem, 5vw, 4rem);
-            font-weight: 600;
-            letter-spacing: -0.07em;
-            line-height: 1.02;
-            text-wrap: balance;
-        }
-
-        .landing-page .final-cta p {
-            margin-bottom: 26px;
-            color: var(--text-muted);
-            font-size: 1rem;
-        }
-
-        .landing-page .final-cta > .container > div {
-            margin-top: 23px;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-
-        .landing-page .cta-login {
-            margin-left: 8px;
-            color: var(--primary);
-            font-weight: 600;
-        }
-
-        .landing-page footer {
-            padding: 56px 0 34px;
-            background: #0a1116;
-        }
-
-        .landing-page .footer-content {
-            grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.8fr);
-            gap: 32px;
-            margin-bottom: 42px;
-        }
-
-        .landing-page .footer-col h4 {
-            color: #94a19f;
-            font-size: 0.72rem;
-            letter-spacing: 0.1em;
-        }
-
-        .landing-page .footer-col ul a {
-            color: #c2ccca;
-        }
-
-        .landing-page .footer-right p,
-        .landing-page .footer-tagline,
-        .landing-page .footer-bottom {
-            color: #9aa8a6;
-        }
-
-        @media (max-width: 900px) {
-            .landing-page .hero-layout {
-                grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr);
-                gap: 30px;
-            }
-
-            .landing-page .features-grid > .card,
-            .landing-page .features-grid > .card:first-child {
-                grid-column: span 6;
-            }
-
-            .landing-page .footer-content {
-                grid-template-columns: 1fr 1.5fr;
-                text-align: left;
-            }
-
-            .landing-page .footer-links {
-                justify-content: flex-end;
-                gap: 30px;
-            }
-
-            .landing-page .footer-logo {
-                justify-content: flex-start;
-            }
-
-            .landing-page .footer-right {
-                grid-column: 1 / -1;
-                text-align: left;
-            }
-        }
-
-        @media (max-width: 680px) {
-            .landing-page .navbar {
-                height: 68px;
-            }
-
-            .landing-page .nav-links {
-                gap: 4px;
-            }
-
-            .landing-page .nav-links .btn {
-                padding: 8px 10px;
-                font-size: 0.77rem;
-            }
-
-            .landing-page .hero {
-                padding: 122px 0 70px;
-            }
-
-            .landing-page .hero-layout {
-                grid-template-columns: 1fr;
-                gap: 50px;
-            }
-
-            .landing-page .hero h1 {
-                font-size: clamp(3rem, 13vw, 4.4rem);
-            }
-
-            .landing-page .hero-copy > p {
-                font-size: 0.96rem;
-            }
-
-            .landing-page .hero-btns {
-                flex-direction: row;
-                flex-wrap: wrap;
-            }
-
-            .landing-page .app-logos {
-                gap: 9px;
-                flex-wrap: wrap;
-            }
-
-            .landing-page .app-logos p {
-                width: 100%;
-                margin-bottom: 2px;
-            }
-
-            .landing-page .payment-preview {
-                width: min(100%, 460px);
-                justify-self: center;
-                transform: none;
-            }
-
-            .landing-page .section-header {
-                margin-bottom: 28px;
-            }
-
-            .landing-page #how-it-works .steps-grid,
-            .landing-page .faq-list {
-                grid-template-columns: 1fr;
-            }
-
-            .landing-page .api-preview {
-                grid-template-columns: 1fr;
-                gap: 34px;
-            }
-
-            .landing-page .code-block {
-                padding: 18px;
-                font-size: 0.68rem;
-            }
-
-            .landing-page .features-grid > .card,
-            .landing-page .features-grid > .card:first-child {
-                grid-column: 1 / -1;
-            }
-
-            .landing-page .footer-content {
-                grid-template-columns: 1fr;
-                text-align: left;
-            }
-
-            .landing-page .footer-links {
-                justify-content: flex-start;
-                flex-direction: row;
-                gap: 44px;
-            }
-
-            .landing-page .footer-right {
-                grid-column: auto;
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .landing-page *,
-            .landing-page *::before,
-            .landing-page *::after {
-                scroll-behavior: auto !important;
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-            }
-        }
-      `}} />
-
-      <a className="skip-link" href="#main-content">Skip to content</a>
-
-      {/* Navbar */}
-      <nav className="navbar" id="navbar">
-          <div className="container nav-content">
-              <Link href="/" className="logo" aria-label="Free Pi home">
-                  <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 16 16" height="28" width="28" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M0 0h7v7H0V0zm1 1v5h5V1H1z"></path>
-                      <path d="M2 2h3v3H2V2z"></path>
-                      <path d="M0 9h7v7H0V9zm1 1v5h5v-5H1z"></path>
-                      <path d="M2 11h3v3H2v-3z"></path>
-                      <path d="M9 0h7v7H9V0zm1 1v5h5V1H1z"></path>
-                      <path d="M11 2h3v3h-3V2z"></path>
-                      <path d="M9 9h1v1H9V9zm1 1h1v1h-1v-1zm-1 1h1v1H9v-1zm1 1h1v1h-1v-1zm1-2h1v1h-1v-1zm0 1h1v1h-1v-1zm1-1h1v1h-1v-1zm0 1h1v1h-1v-1zm1-1h1v1h-1v-1zm0 1h1v1h-1v-1zm-1 1h1v1h-1v-1zm0 1h1v1h-1v-1zm1 1h1v1h-1v-1zm-4 1h1v1H9v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm-1-6h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm-2 1h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm-2 1h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1z"></path>
-                  </svg>
-                  Free Pi
-              </Link>
-              <div className="nav-links">
-                  <Link href="/login" className="btn btn-ghost">Sign In</Link>
-                  <Link href="/register" className="btn btn-primary">Get Started Free</Link>
-              </div>
+    <div className="min-h-screen bg-background text-foreground font-sans">
+      {/* Header: strict 3-zone contract */}
+      <header className="sticky top-0 z-30 h-16 border-b border-border bg-background/95 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-6">
+          <Link href="/" className="inline-flex items-center gap-2.5 shrink-0">
+            <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+              <BsQrCode className="h-4 w-4" />
+            </div>
+            <span className="text-[15px] font-bold tracking-tight text-foreground">Free Pi</span>
+          </Link>
+
+          <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-muted-foreground">
+            <a href="#how-it-works" className="hover:text-foreground transition-colors">
+              How it works
+            </a>
+            <a href="#api" className="hover:text-foreground transition-colors">
+              API
+            </a>
+            <a href="#features" className="hover:text-foreground transition-colors">
+              Features
+            </a>
+            <a href="#faq" className="hover:text-foreground transition-colors">
+              FAQ
+            </a>
+            <Link href="/playground" className="hover:text-foreground transition-colors">
+              Playground
+            </Link>
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsDark((prev) => !prev)}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              className="h-9 w-9 rounded-lg border border-border bg-card hover:bg-accent flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex items-center h-9 px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Sign in
+            </Link>
+            <Button asChild size="sm" className="h-9 px-4 rounded-lg text-[13px] font-medium">
+              <Link href="/register">Get started</Link>
+            </Button>
           </div>
-      </nav>
+        </div>
+      </header>
 
-      <main id="main-content">
-      {/* Hero Section */}
-      <section className="hero">
-          <div className="container">
-              <div className="hero-layout">
-                  <div className="hero-copy">
-                      <span className="eyebrow">Open-source UPI payments</span>
-                      <h1>UPI payments, without the <em>gateway.</em></h1>
-                      <p>Create hosted payment pages with one API call. Customers pay in their UPI app, then you review each UTR in your dashboard. <strong>No transaction fees or monthly charges.</strong></p>
-                      <div className="hero-btns">
-                          <Link href="/register" className="btn btn-primary">Start accepting payments <span aria-hidden="true">&rarr;</span></Link>
-                          <a href="#how-it-works" className="btn btn-outline">See how it works <span aria-hidden="true">&darr;</span></a>
-                      </div>
-                      <div className="app-logos" aria-label="Compatible with major UPI apps">
-                          <p>Pay with</p>
-                          <span>Google Pay</span>
-                          <span aria-hidden="true">·</span>
-                          <span>PhonePe</span>
-                          <span aria-hidden="true">·</span>
-                          <span>Paytm</span>
-                          <span aria-hidden="true">·</span>
-                          <span>BHIM</span>
-                      </div>
-                  </div>
-                  <div className="payment-preview" role="img" aria-label="Example hosted checkout for a 1,250 rupee payment, awaiting manual UTR review.">
-                      <div className="preview-topbar">
-                          <span className="preview-dots" aria-hidden="true"><span /><span /><span /></span>
-                          <span>checkout.freepi.in</span>
-                          <span aria-hidden="true">•••</span>
-                      </div>
-                      <div className="preview-window">
-                          <div className="preview-brand"><span className="preview-mark" aria-hidden="true">fp</span> Meadow Studio</div>
-                          <p className="preview-label">Amount due</p>
-                          <div className="preview-amount">₹1,250</div>
-                          <div className="preview-divider" />
-                          <div className="preview-order"><span>Order</span><strong>MS-2048</strong></div>
-                          <div className="preview-steps">
-                              <div className="preview-step"><span className="preview-check" aria-hidden="true">1</span>Pay with any UPI app</div>
-                              <div className="preview-step"><span className="preview-check" aria-hidden="true">2</span>Submit your UTR</div>
-                              <div className="preview-step"><span className="preview-check" aria-hidden="true">3</span>Merchant reviews payment</div>
-                          </div>
-                          <div className="preview-status"><span>Payment status</span><strong>Awaiting review</strong></div>
-                      </div>
-                  </div>
+      <main>
+        {/* Hero */}
+        <section className="border-b border-border">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+            <div className="lg:col-span-7 space-y-6">
+              <p className="text-xs font-medium tracking-wide text-primary">
+                Open-source UPI payment infrastructure
+              </p>
+              <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-bold tracking-[-0.035em] leading-[1.06] text-foreground [text-wrap:balance]">
+                Direct UPI checkout, built for developers.
+              </h1>
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl">
+                Generate hosted UPI payment pages with one API call. Funds settle straight to your own VPA with zero transaction fees, while you verify UTR references in a clean dashboard.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Button asChild size="lg" className="h-11 px-5 rounded-lg text-sm font-medium gap-2">
+                  <Link href="/register">
+                    <span>Create free account</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="h-11 px-5 rounded-lg text-sm font-medium gap-2"
+                >
+                  <Link href="/playground">
+                    <FlaskConical className="h-4 w-4 text-muted-foreground" />
+                    <span>Open API Playground</span>
+                  </Link>
+                </Button>
               </div>
+
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-4 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5 text-success" />
+                  Zero platform commission
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5 text-success" />
+                  Direct to your UPI ID
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5 text-success" />
+                  Manual UTR verification
+                </span>
+              </div>
+            </div>
+
+            {/* Clean flat checkout preview card */}
+            <div className="lg:col-span-5">
+              <div className="rounded-xl bg-card border border-border overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-border bg-muted/40 flex items-center justify-between text-xs">
+                  <span className="font-mono text-muted-foreground truncate">
+                    /pay/txn_9f4e2a1c8b
+                  </span>
+                  <span className="text-muted-foreground shrink-0">Hosted checkout</span>
+                </div>
+
+                <div className="p-6 space-y-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Pay to</p>
+                      <p className="text-sm font-semibold text-foreground mt-0.5">Acme Studio</p>
+                      <p className="text-xs font-mono text-muted-foreground mt-0.5">
+                        acme@okhdfcbank
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs text-muted-foreground">Amount</p>
+                      <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums mt-0.5">
+                        ₹499.00
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-border bg-muted/25 p-5 flex items-center justify-center">
+                    <div className="p-3 bg-white rounded-lg border border-border text-slate-900">
+                      <BsQrCode className="h-28 w-28" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between py-2 border-b border-border/70">
+                      <span className="text-muted-foreground">Order ID</span>
+                      <span className="font-mono font-medium text-foreground">ORD-1042</span>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-b border-border/70">
+                      <span className="text-muted-foreground">Verification</span>
+                      <span className="font-medium text-foreground">12-digit UTR entry</span>
+                    </div>
+                    <div className="flex items-center justify-between py-2">
+                      <span className="text-muted-foreground">Status</span>
+                      <span className="font-mono text-foreground">Awaiting UTR</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-      </section>
+        </section>
 
-      {/* How It Works */}
-      <section id="how-it-works">
-          <div className="container">
-              <div className="section-header">
-                  <span className="eyebrow">A simpler checkout flow</span>
-                  <h2>From API call to UPI payment.</h2>
-                  <p>Free Pi hosts checkout and keeps payment status in one place. You stay in control of verification.</p>
-              </div>
-              <div className="steps-grid">
-                  <div className="card step-card">
-                      <span className="step-number">1</span>
-                      <h3>Register & Get API Keys</h3>
-                      <p>Create your free account and get your API key in seconds.</p>
-                  </div>
-                  <div className="card step-card">
-                      <span className="step-number">2</span>
-                      <h3>One API Call to Create Payment</h3>
-                      <p>POST amount, order ID, and description. Get back a hosted payment URL to redirect your customer.</p>
-                  </div>
-                  <div className="card step-card">
-                      <span className="step-number">3</span>
-                      <h3>Receive Payments</h3>
-                      <p>The payment page collects customer name and email, shows QR/UPI options, and captures the UTR for confirmation.</p>
-                  </div>
-              </div>
+        {/* Supported UPI apps strip */}
+        <section className="border-b border-border bg-muted/30">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+            <span className="text-xs font-medium text-muted-foreground">
+              Compatible with any standard UPI app
+            </span>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-foreground/80">
+              {UPI_APPS.map((app) => (
+                <span key={app}>{app}</span>
+              ))}
+            </div>
           </div>
-      </section>
+        </section>
 
-      {/* API Preview Section */}
-      <section id="api-preview">
-          <div className="container">
-                  <div className="api-preview">
-                  <div className="api-content">
-                      <h2>One request starts checkout.</h2>
-                      <p>Create a payment from your server, redirect the customer to the hosted payment page, and let Free Pi collect customer details, show the QR, and capture UTR proof.</p>
-                      <Link href="/register" className="btn btn-primary">Get Started</Link>
-                  </div>
-                  <div className="code-block">
-                      <div className="code-header">
-                          <span className="token comment">// Request</span><br/>
-                          POST /api/payments<br/>
-                          X-API-Key: sk_live_xxxxx
-                      </div>
-                      <div style={{marginBottom: "24px"}}>
-                          {'{'}<br/>
-                          &nbsp;&nbsp;<span className="token key">"amount"</span>: <span className="token number">50000</span>,<br/>
-                          &nbsp;&nbsp;<span className="token key">"orderId"</span>: <span className="token string">"ORD-001"</span>,<br/>
-                          &nbsp;&nbsp;<span className="token key">"description"</span>: <span className="token string">"Premium Plan"</span><br/>
-                          {'}'}
-                      </div>
-                      <div className="code-header">
-                          <span className="token comment">// Response</span>
-                      </div>
-                      <div>
-                          {'{'}<br/>
-                          &nbsp;&nbsp;<span className="token key">"transactionId"</span>: <span className="token string">"TXN_20260504_5EAB5DE9"</span>,<br/>
-                          &nbsp;&nbsp;<span className="token key">"paymentUrl"</span>: <span className="token string">"https://yourdomain.com/pay/TXN_20260504_5EAB5DE9"</span>,<br/>
-                          &nbsp;&nbsp;<span className="token key">"redirectUrl"</span>: <span className="token string">"https://yourdomain.com/pay/TXN_20260504_5EAB5DE9"</span>,<br/>
-                          &nbsp;&nbsp;<span className="token key">"qrCodeDataUrl"</span>: <span className="token string">"https://api.qrserver.com/..."</span>,<br/>
-                          &nbsp;&nbsp;<span className="token key">"upiIntentUrl"</span>: <span className="token string">"upi://pay?pa=merchant@upi&am=500.00..."</span>,<br/>
-                          &nbsp;&nbsp;<span className="token key">"status"</span>: <span className="token string">"PENDING"</span><br/>
-                          {'}'}
-                      </div>
-                      <div className="code-header" style={{marginTop: "24px"}}>
-                          <span className="token comment">// Checkout</span>
-                      </div>
-                      <div>
-                          window.location.href = response.redirectUrl;<br/>
-                          <span className="token comment">// Customer enters name/email, pays by QR/UPI, then submits UTR.</span>
-                      </div>
-                  </div>
-              </div>
+        {/* How it works */}
+        <section id="how-it-works" className="border-b border-border">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+            <div className="max-w-xl mb-12">
+              <p className="text-xs font-medium text-primary mb-2">How it works</p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                Three steps from API call to verified payment.
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {FLOW_STEPS.map((step) => (
+                <div
+                  key={step.number}
+                  className="rounded-xl bg-card border border-border p-6 flex flex-col gap-3"
+                >
+                  <span className="font-mono text-xs font-semibold text-primary tabular-nums">
+                    {step.number}.
+                  </span>
+                  <h3 className="text-base font-semibold text-foreground">{step.title}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {step.description}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
-      </section>
+        </section>
 
-      {/* Features Grid */}
-      <section>
-          <div className="container">
-              <div className="section-header">
-                  <span className="eyebrow">Built for small teams</span>
-                  <h2>The essentials, without the overhead.</h2>
+        {/* API Section */}
+        <section id="api" className="border-b border-border bg-muted/25">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            <div className="lg:col-span-5 space-y-4">
+              <p className="text-xs font-medium text-primary">Developer API</p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                One endpoint. Predictable responses.
+              </h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Send an amount in paise and an order reference. Free Pi returns a hosted checkout URL, supports idempotency keys, and lets customers submit their UTR straight from checkout.
+              </p>
+
+              <ul className="space-y-2.5 pt-2 text-sm text-muted-foreground">
+                <li className="flex items-start gap-2.5">
+                  <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                  <span>O(1) SHA-256 hashed secret API keys</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                  <span>Optional Idempotency-Key header prevents duplicate orders</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                  <span>Built-in API Playground for live testing</span>
+                </li>
+              </ul>
+
+              <div className="pt-2">
+                <Button asChild variant="outline" size="sm" className="h-9 gap-2 text-xs font-medium">
+                  <Link href="/playground">
+                    <FlaskConical className="h-3.5 w-3.5" />
+                    <span>Try it in API Playground</span>
+                  </Link>
+                </Button>
               </div>
-              <div className="features-grid">
-                  <div className="card">
-                      <div className="feature-icon">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
-                      </div>
-                      <h3>Multi-App UPI Support</h3>
-                      <p>Works with GPay, PhonePe, Paytm, BHIM and all UPI apps via intent URLs and QR codes.</p>
+            </div>
+
+            <div className="lg:col-span-7">
+              <div className="rounded-xl bg-card border border-border overflow-hidden">
+                <div className="px-4 h-11 border-b border-border bg-muted/40 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("request")}
+                      className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                        activeTab === "request"
+                          ? "bg-card text-foreground border border-border"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      POST /api/payments
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("response")}
+                      className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                        activeTab === "response"
+                          ? "bg-card text-foreground border border-border"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      201 Response
+                    </button>
                   </div>
-                  <div className="card">
-                      <div className="feature-icon">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
-                      </div>
-                      <h3>QR Code Generation</h3>
-                      <p>Instant QR code generated for every payment. Customers scan and pay directly from any UPI app.</p>
-                  </div>
-                  <div className="card">
-                      <div className="feature-icon">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                      </div>
-                      <h3>UTR Verification</h3>
-                      <p>Customers submit their UTR after payment. You confirm from your dashboard. Simple and reliable.</p>
-                  </div>
-                  <div className="card">
-                      <div className="feature-icon">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-                      </div>
-                      <h3>Real-time Dashboard</h3>
-                      <p>Track all transactions, view analytics, manage API keys from one clean merchant dashboard.</p>
-                  </div>
-                  <div className="card">
-                      <div className="feature-icon">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h4l2-9 5 18 2-9h5"/></svg>
-                      </div>
-                      <h3>Public Status Page</h3>
-                      <p>Customers can check their payment status anytime using just their order ID. No login required.</p>
-                  </div>
-                  <div className="card">
-                      <div className="feature-icon">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg>
-                      </div>
-                      <h3>100% Free Forever</h3>
-                      <p>No transaction fees, no monthly charges, no hidden costs. Free Pi is and always will be free.</p>
-                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(activeTab)}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    {copiedBlock === activeTab ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-success" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <pre className="p-5 text-[12.5px] leading-relaxed font-mono text-foreground overflow-x-auto bg-card">
+                  <code>{activeTab === "request" ? REQUEST_SNIPPET : RESPONSE_SNIPPET}</code>
+                </pre>
               </div>
+            </div>
           </div>
-      </section>
+        </section>
 
-      {/* Supported UPI Apps */}
-      <section>
-          <div className="container">
-              <div className="section-header">
-                  <span className="eyebrow">Broad UPI compatibility</span>
-                  <h2>Customers pay with their UPI app.</h2>
-                  <p>Use UPI intent links or scan a QR code. No special app is required.</p>
+        {/* Asymmetric 12-col Features Bento */}
+        <section id="features" className="border-b border-border">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+            <div className="max-w-xl mb-12">
+              <p className="text-xs font-medium text-primary mb-2">Features</p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                Everything needed to collect and reconcile UPI payments.
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+              <div className="md:col-span-7 rounded-xl bg-card border border-border p-6 space-y-3">
+                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                  <LayoutDashboard className="h-4.5 w-4.5" />
+                </div>
+                <h3 className="text-base font-semibold text-foreground">
+                  Clean merchant console
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed max-w-lg">
+                  Track confirmed revenue, pending UTR reviews, and daily volume trends in one place. Filter transactions by status, search by order ID or UTR, and confirm or reject in one click.
+                </p>
               </div>
-              <div className="apps-badges">
-                  <span className="app-badge">Google Pay</span>
-                  <span className="app-badge">PhonePe</span>
-                  <span className="app-badge">Paytm</span>
-                  <span className="app-badge">BHIM</span>
-                  <span className="app-badge">Mobikwik</span>
-                  <span className="app-badge">CRED</span>
-                  <span className="app-badge">Freecharge</span>
-                  <span className="app-badge">Any UPI app</span>
+
+              <div className="md:col-span-5 rounded-xl bg-card border border-border p-6 space-y-3">
+                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                  <RefreshCw className="h-4.5 w-4.5" />
+                </div>
+                <h3 className="text-base font-semibold text-foreground">
+                  Built-in API playground
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Paste your secret key in memory, generate a test payment link, and inspect the live cURL request and JSON response immediately.
+                </p>
               </div>
+
+              <div className="md:col-span-4 rounded-xl bg-card border border-border p-6 space-y-3">
+                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                  <Smartphone className="h-4.5 w-4.5" />
+                </div>
+                <h3 className="text-base font-semibold text-foreground">Mobile UPI deep links</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  One tap launches the customer's installed UPI app with the exact amount and recipient VPA pre-filled.
+                </p>
+              </div>
+
+              <div className="md:col-span-4 rounded-xl bg-card border border-border p-6 space-y-3">
+                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                  <KeyRound className="h-4.5 w-4.5" />
+                </div>
+                <h3 className="text-base font-semibold text-foreground">Secure API keys</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Secret keys are shown once on creation, hashed in storage, and rotatable anytime without losing history.
+                </p>
+              </div>
+
+              <div className="md:col-span-4 rounded-xl bg-card border border-border p-6 space-y-3">
+                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                  <ShieldCheck className="h-4.5 w-4.5" />
+                </div>
+                <h3 className="text-base font-semibold text-foreground">Honest manual control</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  You stay in full control of settlement verification. No third-party custody and no hidden fees.
+                </p>
+              </div>
+            </div>
           </div>
-      </section>
+        </section>
 
-      {/* Future Roadmap */}
-      <section>
-          <div className="container">
-              <div className="section-header">
-                  <h2>What we're working on.</h2>
-                  <p>Free Pi is actively developed. Here's what's on the roadmap.</p>
-              </div>
-              <div className="roadmap-grid">
-                  <div className="card roadmap-card">
-                      <span className="badge-soon">Coming Soon</span>
-                      <h3>Automatic UTR Verification</h3>
-                      <p>Bank SMS and webhook based auto-confirmation instead of manual UTR entry.</p>
+        {/* Roadmap (quiet, unboxed metadata) */}
+        <section className="border-b border-border bg-muted/25">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+            <div className="max-w-xl mb-10">
+              <p className="text-xs font-medium text-primary mb-2">Status & Roadmap</p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                What is shipped today and what comes next.
+              </h2>
+            </div>
+
+            <div className="divide-y divide-border rounded-xl border border-border bg-card overflow-hidden">
+              {ROADMAP_ITEMS.map((item) => (
+                <div
+                  key={item.title}
+                  className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">{item.description}</p>
                   </div>
-                  <div className="card roadmap-card">
-                      <span className="badge-soon">Coming Soon</span>
-                      <h3>Webhook Support</h3>
-                      <p>Instant payment notifications to your server the moment status changes.</p>
-                  </div>
-                  <div className="card roadmap-card">
-                      <span className="badge-soon">Coming Soon</span>
-                      <h3>Payment Links</h3>
-                      <p>Shareable no-code payment links without any integration required.</p>
-                  </div>
-                  <div className="card roadmap-card">
-                      <span className="badge-soon">Coming Soon</span>
-                      <h3>Payout API</h3>
-                      <p>Send money to any UPI ID directly from your dashboard.</p>
-                  </div>
-                  <div className="card roadmap-card">
-                      <span className="badge-soon">Coming Soon</span>
-                      <h3>Multi-user Teams</h3>
-                      <p>Add team members with role based access control.</p>
-                  </div>
-                  <div className="card roadmap-card">
-                      <span className="badge-soon">Coming Soon</span>
-                      <h3>White Label</h3>
-                      <p>Deploy your own branded instance of Free Pi.</p>
-                  </div>
-              </div>
+                  <span
+                    className={`text-xs font-medium shrink-0 ${
+                      item.note === "Available" ? "text-success" : "text-muted-foreground"
+                    }`}
+                  >
+                    {item.note}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
-      </section>
+        </section>
 
-      {/* FAQ */}
-      <section>
-          <div className="container">
-              <div className="section-header">
-                  <span className="eyebrow">Before you get started</span>
-                  <h2>Common questions.</h2>
-              </div>
-              <div className="faq-list">
-                  <details className="faq-item">
-                      <summary className="faq-question">
-                          Is Free Pi really free?
-                          <span className="faq-icon" aria-hidden="true">+</span>
-                      </summary>
-                      <div className="faq-answer">
-                          <p>Yes. No transaction fees, no monthly plans, no hidden charges. Free Pi is an open, indie project.</p>
-                      </div>
-                  </details>
-                  <details className="faq-item">
-                      <summary className="faq-question">
-                          How is payment verified?
-                          <span className="faq-icon" aria-hidden="true">+</span>
-                      </summary>
-                      <div className="faq-answer">
-                          <p>After paying, the customer enters their UTR (transaction reference number) from their UPI app. You confirm it from your dashboard.</p>
-                      </div>
-                  </details>
-                  <details className="faq-item">
-                      <summary className="faq-question">
-                          Which UPI apps are supported?
-                          <span className="faq-icon" aria-hidden="true">+</span>
-                      </summary>
-                      <div className="faq-answer">
-                          <p>Google Pay, PhonePe, Paytm, BHIM, Amazon Pay and any app that supports the UPI protocol.</p>
-                      </div>
-                  </details>
-                  <details className="faq-item">
-                      <summary className="faq-question">
-                          Is it safe for production use?
-                          <span className="faq-icon" aria-hidden="true">+</span>
-                      </summary>
-                      <div className="faq-answer">
-                          <p>Free Pi is an indie project under active development. Use it with that in mind. UTR verification is manual, not bank-validated.</p>
-                      </div>
-                  </details>
-                  <details className="faq-item">
-                      <summary className="faq-question">
-                          Can I self-host Free Pi?
-                          <span className="faq-icon" aria-hidden="true">+</span>
-                      </summary>
-                      <div className="faq-answer">
-                          <p>Yes. The entire stack runs on Cloudflare Pages, Workers, and D1 — all free tier. Fork and deploy your own instance.</p>
-                      </div>
-                  </details>
-              </div>
+        {/* FAQ */}
+        <section id="faq" className="border-b border-border">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+            <div className="max-w-xl mb-10">
+              <p className="text-xs font-medium text-primary mb-2">FAQ</p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                Common questions
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {FAQS.map((faq) => (
+                <details
+                  key={faq.question}
+                  className="group rounded-xl bg-card border border-border px-5 py-4"
+                >
+                  <summary className="flex items-center justify-between gap-4 cursor-pointer text-sm font-semibold text-foreground">
+                    <span>{faq.question}</span>
+                    <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <p className="text-sm text-muted-foreground leading-relaxed mt-3 pt-3 border-t border-border/70">
+                    {faq.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
           </div>
-      </section>
+        </section>
 
-      {/* Final CTA */}
-      <section className="final-cta">
-          <div className="container">
-              <h2>Start Accepting UPI Payments Today</h2>
-              <p>Free forever. No credit card required.</p>
-              <Link href="/register" className="btn btn-primary">Get started free <span aria-hidden="true">&rarr;</span></Link>
-              <div>
-                  <span>Already have an account?</span>
-                  <Link href="/login" className="cta-login">Sign in</Link>
-              </div>
+        {/* Closing CTA */}
+        <section className="bg-muted/30">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="space-y-2 max-w-lg">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                Ready to accept direct UPI payments?
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Create a merchant account in under a minute and test your integration right inside the API Playground.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Button asChild size="lg" className="h-11 px-5 rounded-lg text-sm font-medium gap-2">
+                <Link href="/register">
+                  <span>Get started free</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="h-11 px-5 rounded-lg text-sm font-medium"
+              >
+                <Link href="/login">Sign in</Link>
+              </Button>
+            </div>
           </div>
-      </section>
-
+        </section>
       </main>
 
-      {/* Footer */}
-      <footer>
-          <div className="container">
-              <div className="footer-content">
-                  <div>
-                      <Link href="/" className="footer-logo">
-                          <svg stroke="currentColor" fill="currentColor" strokeWidth="0" viewBox="0 0 16 16" height="24" width="24" xmlns="http://www.w3.org/2000/svg">
-                              <path d="M0 0h7v7H0V0zm1 1v5h5V1H1z"></path>
-                              <path d="M2 2h3v3H2V2z"></path>
-                              <path d="M0 9h7v7H0V9zm1 1v5h5v-5H1z"></path>
-                              <path d="M2 11h3v3H2v-3z"></path>
-                              <path d="M9 0h7v7H9V0zm1 1v5h5V1H1z"></path>
-                              <path d="M11 2h3v3h-3V2z"></path>
-                              <path d="M9 9h1v1H9V9zm1 1h1v1h-1v-1zm-1 1h1v1H9v-1zm1 1h1v1h-1v-1zm1-2h1v1h-1v-1zm0 1h1v1h-1v-1zm1-1h1v1h-1v-1zm0 1h1v1h-1v-1zm1-1h1v1h-1v-1zm0 1h1v1h-1v-1zm-1 1h1v1h-1v-1zm0 1h1v1h-1v-1zm1 1h1v1h-1v-1zm-4 1h1v1H9v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm-1-6h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm-2 1h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1zm-2 1h1v1h-1v-1zm1 0h1v1h-1v-1zm1 0h1v1h-1v-1z"></path>
-                          </svg>
-                          Free Pi
-                      </Link>
-                      <p className="footer-tagline">Free UPI Payment Orchestration</p>
-                  </div>
-                  <div className="footer-links">
-                      <div className="footer-col">
-                          <h4>Product</h4>
-                          <ul>
-                              <li><Link href="/dashboard">Dashboard</Link></li>
-                              <li><Link href="/api-keys">API keys</Link></li>
-                              <li><Link href="/analytics">Analytics</Link></li>
-                          </ul>
-                      </div>
-                      <div className="footer-col">
-                          <h4>Resources</h4>
-                          <ul>
-                              <li><a href="https://github.com/byrohithreddy/Free-pi#readme">Documentation</a></li>
-                              <li><a href="https://github.com/byrohithreddy/Free-pi/issues">Support</a></li>
-                              <li><a href="https://github.com/byrohithreddy/Free-pi">GitHub</a></li>
-                          </ul>
-                      </div>
-                  </div>
-                  <div className="footer-right">
-                      <p>Donate to keep Free Pi running</p>
-                      <Link href="/donate" className="btn btn-outline">Donate with UPI</Link>
-                  </div>
-              </div>
-              <div className="footer-bottom">
-                  &copy; 2026 Free Pi. Built with ❤️ for Indian Micro Enterprises.
-              </div>
+      {/* Quiet Footer */}
+      <footer className="border-t border-border bg-background">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2.5">
+            <div className="h-6 w-6 rounded-md bg-primary text-primary-foreground flex items-center justify-center">
+              <BsQrCode className="h-3.5 w-3.5" />
+            </div>
+            <span className="font-semibold text-foreground">Free Pi</span>
+            <span>·</span>
+            <span>Open-source UPI payment pages. Manual UTR verification.</span>
           </div>
+
+          <div className="flex flex-wrap items-center gap-5">
+            <Link href="/playground" className="hover:text-foreground transition-colors">
+              Playground
+            </Link>
+            <Link href="/donate" className="hover:text-foreground transition-colors">
+              Support
+            </Link>
+            <a
+              href="https://github.com/byrohithreddy/Free-pi"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-foreground transition-colors"
+            >
+              GitHub
+            </a>
+          </div>
+        </div>
       </footer>
     </div>
   );

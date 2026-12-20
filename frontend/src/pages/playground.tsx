@@ -6,7 +6,6 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   ArrowLeft,
@@ -15,13 +14,10 @@ import {
   Copy,
   Eye,
   EyeOff,
-  FlaskConical,
   KeyRound,
   Loader2,
   RefreshCw,
   ShieldCheck,
-  Terminal,
-  Zap,
 } from "lucide-react";
 import { BsQrCode } from "react-icons/bs";
 
@@ -86,7 +82,8 @@ export default function ApiPlayground() {
     return `${trimmed.slice(0, 10)}••••••${trimmed.slice(-4)}`;
   }, [apiKey]);
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://your-domain.com";
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://your-domain.com";
 
   const curlPreview = useMemo(() => {
     const lines = [
@@ -105,7 +102,10 @@ export default function ApiPlayground() {
     navigator.clipboard.writeText(text);
     setCopied(type);
     setTimeout(() => setCopied(null), 2000);
-    toast({ title: "Copied", description: `${type === "curl" ? "cURL snippet" : "JSON response"} copied.` });
+    toast({
+      title: "Copied",
+      description: `${type === "curl" ? "cURL snippet" : "JSON response"} copied.`,
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -168,7 +168,7 @@ export default function ApiPlayground() {
         const msg = parsed?.error || `Request failed with status ${response.status}`;
         setErrorMessage(msg);
         toast({
-          title: "Payment Request Failed",
+          title: "Payment request failed",
           description: msg,
           variant: "destructive",
         });
@@ -182,7 +182,7 @@ export default function ApiPlayground() {
       }
 
       toast({
-        title: "Payment Created",
+        title: "Payment created",
         description: `Transaction ${transactionId} ready (${durationMs}ms).`,
       });
 
@@ -192,7 +192,7 @@ export default function ApiPlayground() {
     } catch {
       setErrorMessage("Network error while calling /api/payments.");
       toast({
-        title: "Network Error",
+        title: "Network error",
         description: "Unable to reach the payment API.",
         variant: "destructive",
       });
@@ -202,250 +202,245 @@ export default function ApiPlayground() {
   };
 
   const content = (
-    <div className="workspace-page playground-page flex-1 space-y-6 sm:space-y-8 p-4 sm:p-8 max-w-6xl mx-auto w-full">
+    <div className="workspace-page flex-1 space-y-6 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full">
       {/* Header */}
-      <div className="workspace-page-header pb-3 border-b border-border/60 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+      <div className="workspace-page-header flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="page-kicker text-[11px] font-bold uppercase tracking-wider text-primary px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20">
-              Live API Tester
-            </span>
-            <span className="text-xs text-muted-foreground">• Real-time checkout simulation</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             API Playground
           </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Enter your Secret API Key and payment details to call <code className="font-mono text-foreground">POST /api/payments</code> and jump straight to the live UPI payment page.
+          <p className="text-sm text-muted-foreground mt-1">
+            Test{" "}
+            <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-foreground">
+              POST /api/payments
+            </code>{" "}
+            with your secret key and launch the live checkout page.
           </p>
         </div>
 
-        <Link href={merchant ? "/api-keys" : "/login"}>
-          <Button variant="outline" size="sm" className="rounded-xl text-xs font-bold gap-2">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="h-9 px-3.5 rounded-lg text-xs font-medium gap-1.5 self-start sm:self-auto"
+        >
+          <Link href={merchant ? "/api-keys" : "/login"}>
             <KeyRound className="h-3.5 w-3.5" />
-            <span>{merchant ? "Manage API Keys" : "Sign In"}</span>
-          </Button>
-        </Link>
+            <span>{merchant ? "Manage API keys" : "Sign in"}</span>
+          </Link>
+        </Button>
       </div>
 
-      {/* Main Split Grid */}
-      <div className="grid gap-6 lg:grid-cols-12 items-start">
+      {/* Split Workspace */}
+      <div className="grid gap-5 lg:grid-cols-12 items-start">
         {/* Request Form */}
-        <Card className="lg:col-span-6 glass-card rounded-3xl border-border/80 overflow-hidden shadow-sm">
-          <CardHeader className="pb-3 border-b border-border/60">
-            <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
-              <FlaskConical className="h-4 w-4 text-primary" />
-              <span>Payment Request</span>
-            </CardTitle>
-            <CardDescription className="text-xs text-muted-foreground">
-              Runs the exact same endpoint your server will call in production.
-            </CardDescription>
-          </CardHeader>
+        <div className="lg:col-span-6 rounded-xl bg-card border border-border overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 border-b border-border">
+            <h2 className="text-sm font-semibold text-foreground">Request parameters</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Calls the live payment creation endpoint directly.
+            </p>
+          </div>
 
-          <CardContent className="p-5 sm:p-6">
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Secret Key */}
+          <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="pg-api-key" className="text-xs font-medium text-foreground">
+                Secret API Key (<span className="font-mono">X-API-Key</span>)
+              </Label>
+              <div className="relative">
+                <Input
+                  id="pg-api-key"
+                  type={showKey ? "text" : "password"}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder="sk_live_..."
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="pr-10 h-10 rounded-lg font-mono text-xs bg-background"
+                  disabled={isSubmitting}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowKey((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  aria-label={showKey ? "Hide API key" : "Show API key"}
+                >
+                  {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-success shrink-0" />
+                Held only in memory for this session — never written to browser storage.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="pg-api-key" className="text-xs font-bold text-foreground">
-                  Secret API Key (<span className="font-mono">X-API-Key</span>)
+                <Label
+                  htmlFor="pg-amount"
+                  className="text-xs font-medium text-foreground flex items-center justify-between"
+                >
+                  <span>Amount (₹ INR)</span>
+                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {amountPaise > 0 ? `${amountPaise.toLocaleString("en-IN")} p` : "—"}
+                  </span>
                 </Label>
-                <div className="relative">
+                <Input
+                  id="pg-amount"
+                  type="number"
+                  min="1"
+                  max="100000"
+                  step="0.01"
+                  value={amountRupees}
+                  onChange={(e) => setAmountRupees(e.target.value)}
+                  placeholder="100"
+                  className="h-10 rounded-lg font-mono text-sm bg-background tabular-nums"
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="pg-order-id" className="text-xs font-medium text-foreground">
+                  Order ID
+                </Label>
+                <div className="flex gap-2">
                   <Input
-                    id="pg-api-key"
-                    type={showKey ? "text" : "password"}
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    placeholder="sk_live_..."
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="pr-10 h-11 rounded-xl font-mono text-xs bg-muted/40"
+                    id="pg-order-id"
+                    value={orderId}
+                    onChange={(e) => setOrderId(e.target.value)}
+                    placeholder="ORD-TEST-123"
+                    className="h-10 rounded-lg font-mono text-xs bg-background"
                     disabled={isSubmitting}
                   />
-                  <button
+                  <Button
                     type="button"
-                    onClick={() => setShowKey((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                    aria-label={showKey ? "Hide API key" : "Show API key"}
-                  >
-                    {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                  Kept only in memory for this test — never saved in browser storage.
-                </p>
-              </div>
-
-              {/* Amount & Order ID */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="pg-amount" className="text-xs font-bold text-foreground flex items-center justify-between">
-                    <span>Amount (₹ INR)</span>
-                    <span className="font-mono text-[10px] text-primary">
-                      {amountPaise > 0 ? `${amountPaise.toLocaleString("en-IN")} paise` : "—"}
-                    </span>
-                  </Label>
-                  <Input
-                    id="pg-amount"
-                    type="number"
-                    min="1"
-                    max="100000"
-                    step="0.01"
-                    value={amountRupees}
-                    onChange={(e) => setAmountRupees(e.target.value)}
-                    placeholder="100"
-                    className="h-11 rounded-xl font-mono text-sm font-bold bg-muted/40"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setOrderId(generateOrderId())}
+                    className="h-10 w-10 shrink-0 rounded-lg"
+                    aria-label="Generate new Order ID"
                     disabled={isSubmitting}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="pg-order-id" className="text-xs font-bold text-foreground">
-                    Order ID
-                  </Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="pg-order-id"
-                      value={orderId}
-                      onChange={(e) => setOrderId(e.target.value)}
-                      placeholder="ORD-TEST-123"
-                      className="h-11 rounded-xl font-mono text-xs bg-muted/40"
-                      disabled={isSubmitting}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => setOrderId(generateOrderId())}
-                      className="h-11 w-11 shrink-0 rounded-xl"
-                      title="Generate new Order ID"
-                      disabled={isSubmitting}
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
               </div>
+            </div>
 
-              {/* Description */}
-              <div className="space-y-1.5">
-                <Label htmlFor="pg-description" className="text-xs font-bold text-foreground">
-                  Description <span className="text-muted-foreground font-normal">(optional)</span>
-                </Label>
-                <Input
-                  id="pg-description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Pro Plan Subscription"
-                  maxLength={250}
-                  className="h-11 rounded-xl text-xs bg-muted/40"
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              {/* Optional Idempotency Key */}
-              <div className="space-y-1.5">
-                <Label htmlFor="pg-idempotency" className="text-xs font-bold text-foreground">
-                  Idempotency-Key <span className="text-muted-foreground font-normal">(optional header)</span>
-                </Label>
-                <Input
-                  id="pg-idempotency"
-                  value={idempotencyKey}
-                  onChange={(e) => setIdempotencyKey(e.target.value)}
-                  placeholder="e.g. req-1001 (prevents duplicate retries)"
-                  maxLength={128}
-                  className="h-10 rounded-xl font-mono text-xs bg-muted/40"
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              {/* Redirect toggle */}
-              <label className="flex items-center gap-2.5 text-xs text-muted-foreground cursor-pointer select-none pt-1">
-                <input
-                  type="checkbox"
-                  checked={autoRedirect}
-                  onChange={(e) => setAutoRedirect(e.target.checked)}
-                  className="h-4 w-4 rounded accent-primary"
-                />
-                <span>Open the live payment page immediately after creating the request</span>
-              </label>
-
-              {errorMessage && (
-                <Alert variant="destructive" className="rounded-xl py-2.5">
-                  <AlertDescription className="text-xs font-medium">{errorMessage}</AlertDescription>
-                </Alert>
-              )}
-
-              <Button
-                type="submit"
+            <div className="space-y-1.5">
+              <Label htmlFor="pg-description" className="text-xs font-medium text-foreground">
+                Description <span className="text-muted-foreground font-normal">(optional)</span>
+              </Label>
+              <Input
+                id="pg-description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Pro Plan Subscription"
+                maxLength={250}
+                className="h-10 rounded-lg text-xs bg-background"
                 disabled={isSubmitting}
-                className="w-full h-12 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm gap-2 shadow-lg shadow-primary/20"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Creating Payment...</span>
-                  </>
-                ) : (
-                  <>
-                    <Zap className="h-4 w-4" />
-                    <span>Pay Now</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </>
-                )}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+              />
+            </div>
 
-        {/* Live Code & Response Inspector */}
-        <div className="lg:col-span-6 space-y-6">
-          <Card className="glass-card rounded-3xl border-border/80 overflow-hidden shadow-sm">
-            <CardHeader className="pb-3 border-b border-border/60 flex flex-row items-center justify-between gap-2 space-y-0">
+            <div className="space-y-1.5">
+              <Label htmlFor="pg-idempotency" className="text-xs font-medium text-foreground">
+                Idempotency-Key{" "}
+                <span className="text-muted-foreground font-normal">(optional header)</span>
+              </Label>
+              <Input
+                id="pg-idempotency"
+                value={idempotencyKey}
+                onChange={(e) => setIdempotencyKey(e.target.value)}
+                placeholder="req-1001"
+                maxLength={128}
+                className="h-10 rounded-lg font-mono text-xs bg-background"
+                disabled={isSubmitting}
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 text-xs text-muted-foreground cursor-pointer select-none pt-1">
+              <input
+                type="checkbox"
+                checked={autoRedirect}
+                onChange={(e) => setAutoRedirect(e.target.checked)}
+                className="h-4 w-4 rounded accent-primary"
+              />
+              <span>Open checkout page immediately after creating the payment</span>
+            </label>
+
+            {errorMessage && (
+              <Alert variant="destructive" className="rounded-lg py-2.5">
+                <AlertDescription className="text-xs">{errorMessage}</AlertDescription>
+              </Alert>
+            )}
+
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full h-10 rounded-lg font-medium text-sm gap-2"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Creating payment...</span>
+                </>
+              ) : (
+                <>
+                  <span>Pay now</span>
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </Button>
+          </form>
+        </div>
+
+        {/* Inspector */}
+        <div className="lg:col-span-6 space-y-5">
+          <div className="rounded-xl bg-card border border-border overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
               <div>
-                <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
-                  <Terminal className="h-4 w-4 text-primary" />
-                  <span>Live cURL Request</span>
-                </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  Updates live as you edit the fields. Secret key is masked here.
-                </CardDescription>
+                <h2 className="text-sm font-semibold text-foreground">cURL preview</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Secret key is masked in this snippet.
+                </p>
               </div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => handleCopy(curlPreview, "curl")}
-                className="rounded-xl text-xs font-bold gap-1.5 shrink-0"
+                className="h-8 rounded-lg text-xs font-medium gap-1.5 shrink-0"
               >
-                {copied === "curl" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied === "curl" ? (
+                  <Check className="h-3.5 w-3.5 text-success" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
                 <span>Copy</span>
               </Button>
-            </CardHeader>
-            <CardContent className="p-5">
-              <pre className="p-4 rounded-xl bg-muted/50 text-foreground font-mono text-[11px] leading-relaxed overflow-x-auto border border-border">
+            </div>
+            <div className="p-5">
+              <pre className="p-4 rounded-lg bg-muted/40 text-foreground font-mono text-[11.5px] leading-relaxed overflow-x-auto border border-border">
                 {curlPreview}
               </pre>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
 
-          <Card className="glass-card rounded-3xl border-border/80 overflow-hidden shadow-sm">
-            <CardHeader className="pb-3 border-b border-border/60 flex flex-row items-center justify-between gap-2 space-y-0">
+          <div className="rounded-xl bg-card border border-border overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-border flex items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base font-bold text-foreground">API Response</CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
+                <h2 className="text-sm font-semibold text-foreground">Response</h2>
+                <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
                   {result
-                    ? `Completed in ${result.durationMs}ms${result.requestId ? ` • ID ${result.requestId.slice(0, 12)}` : ""}`
-                    : "Click Pay Now to inspect the live response or redirect to checkout."}
-                </CardDescription>
+                    ? `${result.durationMs}ms${result.requestId ? ` · ${result.requestId.slice(0, 12)}` : ""}`
+                    : "Send a request to inspect the live API response."}
+                </p>
               </div>
               {result && (
                 <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className={`text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg border ${
-                      result.ok
-                        ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
-                        : "bg-rose-500/10 text-rose-500 border-rose-500/30"
+                    className={`text-xs font-mono font-semibold ${
+                      result.ok ? "text-success" : "text-destructive"
                     }`}
                   >
                     HTTP {result.status}
@@ -454,39 +449,54 @@ export default function ApiPlayground() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => handleCopy(result.body ? JSON.stringify(result.body, null, 2) : result.rawText, "json")}
-                    className="rounded-xl text-xs font-bold gap-1.5"
+                    onClick={() =>
+                      handleCopy(
+                        result.body ? JSON.stringify(result.body, null, 2) : result.rawText,
+                        "json"
+                      )
+                    }
+                    className="h-8 rounded-lg text-xs font-medium gap-1.5"
                   >
-                    {copied === "json" ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied === "json" ? (
+                      <Check className="h-3.5 w-3.5 text-success" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
                     <span>Copy</span>
                   </Button>
                 </div>
               )}
-            </CardHeader>
-            <CardContent className="p-5 space-y-4">
+            </div>
+
+            <div className="p-5 space-y-4">
               {result ? (
                 <>
-                  <pre className="p-4 rounded-xl bg-muted/50 text-foreground font-mono text-[11px] leading-relaxed overflow-x-auto max-h-72 border border-border">
-                    {result.body ? JSON.stringify(result.body, null, 2) : result.rawText || "(empty body)"}
+                  <pre className="p-4 rounded-lg bg-muted/40 text-foreground font-mono text-[11.5px] leading-relaxed overflow-x-auto max-h-72 border border-border">
+                    {result.body
+                      ? JSON.stringify(result.body, null, 2)
+                      : result.rawText || "(empty body)"}
                   </pre>
                   {result.ok && typeof result.body?.transactionId === "string" && (
                     <Button
                       type="button"
-                      onClick={() => setLocation(`/pay/${encodeURIComponent(result.body!.transactionId)}`)}
-                      className="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs gap-2"
+                      onClick={() =>
+                        setLocation(`/pay/${encodeURIComponent(result.body!.transactionId)}`)
+                      }
+                      className="w-full h-10 rounded-lg font-medium text-sm gap-2"
                     >
-                      <span>Open Live Payment Page</span>
+                      <span>Open payment page</span>
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   )}
                 </>
               ) : (
-                <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 p-6 text-center text-xs text-muted-foreground">
-                  No request sent yet. Paste your <code className="font-mono text-foreground">sk_live_</code> key, set an amount, and click <strong className="text-foreground">Pay Now</strong>.
+                <div className="rounded-lg border border-dashed border-border bg-muted/20 p-6 text-center text-xs text-muted-foreground">
+                  No request sent yet. Paste your{" "}
+                  <code className="font-mono text-foreground">sk_live_</code> key, enter an amount, and select <strong className="text-foreground">Pay now</strong>.
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -498,19 +508,26 @@ export default function ApiPlayground() {
 
   return (
     <div className="min-h-screen w-full bg-background text-foreground font-sans flex flex-col">
-      <header className="h-16 border-b border-border/60 bg-background/80 backdrop-blur-md sticky top-0 z-20 px-4 sm:px-8 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-primary to-emerald-400 flex items-center justify-center shadow-md shadow-primary/20">
-            <BsQrCode className="h-5 w-5 text-slate-950" />
+      <header className="h-16 border-b border-border bg-background/95 backdrop-blur-sm sticky top-0 z-20 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto h-full flex items-center justify-between gap-4">
+          <Link href="/" className="inline-flex items-center gap-2.5 text-foreground">
+            <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+              <BsQrCode className="h-4 w-4" />
+            </div>
+            <span className="text-[15px] font-bold tracking-tight">Free Pi</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="sm" className="h-9 text-xs font-medium gap-1.5">
+              <Link href="/">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to home</span>
+              </Link>
+            </Button>
+            <Button asChild size="sm" className="h-9 text-xs font-medium">
+              <Link href="/register">Get started</Link>
+            </Button>
           </div>
-          <span className="text-lg font-extrabold tracking-tight text-foreground">Free Pi</span>
-        </Link>
-        <Link href="/">
-          <Button variant="ghost" size="sm" className="rounded-xl text-xs font-semibold gap-1.5">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Home</span>
-          </Button>
-        </Link>
+        </div>
       </header>
       {content}
     </div>

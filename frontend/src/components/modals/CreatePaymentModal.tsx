@@ -2,7 +2,11 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useCreatePayment, getListPaymentsQueryKey, getGetMerchantStatsQueryKey } from "@workspace/api-client-react";
+import {
+  useCreatePayment,
+  getListPaymentsQueryKey,
+  getGetMerchantStatsQueryKey,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -23,11 +27,13 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Loader2, Copy, ExternalLink, QrCode, Check, RefreshCw, Sparkles, IndianRupee } from "lucide-react";
-import { motion } from "framer-motion";
+import { Loader2, Copy, ExternalLink, Check } from "lucide-react";
 
 const createPaymentSchema = z.object({
-  amount: z.coerce.number().min(1, { message: "Amount must be at least ₹1" }).max(100000, { message: "Amount cannot exceed ₹100,000" }),
+  amount: z.coerce
+    .number()
+    .min(1, { message: "Amount must be at least ₹1" })
+    .max(100000, { message: "Amount cannot exceed ₹100,000" }),
   orderId: z.string().min(1, { message: "Order ID is required" }),
   description: z.string().optional(),
   customerPhone: z.string().optional(),
@@ -77,7 +83,7 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
 
   const onSubmit = (data: CreatePaymentFormValues) => {
     const amountInPaise = Math.round(data.amount * 100);
-    
+
     createMutation.mutate(
       {
         data: {
@@ -90,15 +96,14 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
           setCreatedUrl(res.paymentUrl);
           queryClient.invalidateQueries({ queryKey: getListPaymentsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetMerchantStatsQueryKey() });
-          
           toast({
-            title: "Payment Link Ready",
-            description: "UPI payment intent created successfully.",
+            title: "Payment link created",
+            description: "Share the checkout link with your customer.",
           });
         },
         onError: (err: any) => {
           toast({
-            title: "Creation Failed",
+            title: "Could not create payment",
             description: err?.message || "An unexpected error occurred.",
             variant: "destructive",
           });
@@ -108,71 +113,60 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
   };
 
   const copyToClipboard = () => {
-    if (createdUrl) {
-      navigator.clipboard.writeText(createdUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-      toast({
-        title: "Link Copied",
-        description: "Customer payment URL copied to clipboard.",
-      });
-    }
+    if (!createdUrl) return;
+    navigator.clipboard.writeText(createdUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+    toast({ title: "Copied", description: "Payment URL copied to clipboard." });
   };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md bg-card border-border rounded-3xl p-6 shadow-2xl">
+      <DialogContent className="sm:max-w-md bg-card border-border rounded-xl p-6">
         <DialogHeader className="space-y-1">
-          <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center border border-primary/20">
-              <QrCode className="h-5 w-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-xl font-extrabold text-foreground">
-                {createdUrl ? "Payment Link Created!" : "New Payment Request"}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                {createdUrl 
-                  ? "Share this direct UPI checkout URL with your buyer"
-                  : "Generate a hosted UPI intent link & QR code for your customer"}
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle className="text-lg font-semibold text-foreground">
+            {createdUrl ? "Payment link ready" : "Create payment link"}
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            {createdUrl
+              ? "Send this link to your customer to collect payment via UPI."
+              : "Generate a hosted UPI checkout page and QR code."}
+          </DialogDescription>
         </DialogHeader>
 
         {createdUrl ? (
-          <div className="space-y-5 py-2">
-            <div className="p-5 rounded-2xl bg-muted/30 border border-border flex flex-col items-center justify-center text-center space-y-3">
-              <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center border border-emerald-500/20">
-                <Check className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-foreground">Hosted Checkout Online</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Customers can scan QR, launch Google Pay/PhonePe, or submit bank UTR references.
-                </p>
+          <div className="space-y-4 pt-2">
+            <div className="p-4 rounded-lg bg-muted/40 border border-border space-y-3">
+              <div className="flex items-center gap-2 text-sm font-medium text-success">
+                <Check className="h-4 w-4" />
+                <span>Hosted checkout created</span>
               </div>
 
-              <div className="flex items-center gap-2 w-full pt-1">
-                <Input 
-                  readOnly 
-                  value={createdUrl} 
-                  className="font-mono text-xs h-10 rounded-xl bg-background select-all" 
+              <div className="flex items-center gap-2">
+                <Input
+                  readOnly
+                  value={createdUrl}
+                  className="font-mono text-xs h-9 rounded-lg bg-background select-all"
                 />
-                <Button 
-                  variant="outline" 
-                  size="icon" 
-                  onClick={copyToClipboard} 
-                  className="h-10 w-10 shrink-0 rounded-xl"
-                  title="Copy link"
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={copyToClipboard}
+                  className="h-9 w-9 shrink-0 rounded-lg"
+                  aria-label="Copy link"
                 >
-                  {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+                  {copied ? (
+                    <Check className="h-4 w-4 text-success" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
                 </Button>
-                <Button 
-                  size="icon" 
-                  asChild 
-                  className="h-10 w-10 shrink-0 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground"
-                  title="Open checkout"
+                <Button
+                  size="icon"
+                  variant="outline"
+                  asChild
+                  className="h-9 w-9 shrink-0 rounded-lg"
+                  aria-label="Open checkout"
                 >
                   <a href={createdUrl} target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="h-4 w-4" />
@@ -182,9 +176,9 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
             </div>
 
             <DialogFooter>
-              <Button 
-                onClick={() => handleOpenChange(false)} 
-                className="w-full h-11 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold"
+              <Button
+                onClick={() => handleOpenChange(false)}
+                className="w-full h-9 rounded-lg text-xs font-medium"
               >
                 Done
               </Button>
@@ -199,22 +193,24 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
                   name="amount"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-xs font-semibold">Amount (₹)</FormLabel>
+                      <FormLabel className="text-xs font-medium">Amount (₹)</FormLabel>
                       <FormControl>
                         <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">₹</span>
-                          <Input 
-                            type="number" 
-                            step="0.01" 
-                            min="1" 
-                            placeholder="0.00" 
-                            disabled={createMutation.isPending} 
-                            className="pl-7 h-10 rounded-xl bg-background font-bold tabular-nums" 
-                            {...field} 
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                            ₹
+                          </span>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="1"
+                            placeholder="0.00"
+                            disabled={createMutation.isPending}
+                            className="pl-7 h-9 rounded-lg bg-background text-sm tabular-nums"
+                            {...field}
                           />
                         </div>
                       </FormControl>
-                      <FormMessage className="text-[11px]" />
+                      <FormMessage className="text-xs" />
                     </FormItem>
                   )}
                 />
@@ -225,65 +221,65 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
                   render={({ field }) => (
                     <FormItem>
                       <div className="flex items-center justify-between">
-                        <FormLabel className="text-xs font-semibold">Order ID</FormLabel>
+                        <FormLabel className="text-xs font-medium">Order ID</FormLabel>
                         <button
                           type="button"
                           onClick={() => form.setValue("orderId", generateOrderId())}
-                          className="text-[10px] text-primary hover:underline font-bold"
+                          className="text-[11px] text-primary hover:underline font-medium cursor-pointer"
                         >
-                          Regen
+                          Regenerate
                         </button>
                       </div>
                       <FormControl>
-                        <Input 
-                          placeholder="ORD-12345" 
-                          disabled={createMutation.isPending} 
-                          className="h-10 rounded-xl font-mono text-xs bg-background" 
-                          {...field} 
+                        <Input
+                          placeholder="ORD-12345"
+                          disabled={createMutation.isPending}
+                          className="h-9 rounded-lg font-mono text-xs bg-background"
+                          {...field}
                         />
                       </FormControl>
-                      <FormMessage className="text-[11px]" />
+                      <FormMessage className="text-xs" />
                     </FormItem>
                   )}
                 />
               </div>
-              
+
               <FormField
                 control={form.control}
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-xs font-semibold">Note / Memo (Optional)</FormLabel>
+                    <FormLabel className="text-xs font-medium">Description (optional)</FormLabel>
                     <FormControl>
-                      <Input 
-                        placeholder="e.g. Website development milestone 1" 
-                        disabled={createMutation.isPending} 
-                        className="h-10 rounded-xl bg-background text-xs" 
-                        {...field} 
+                      <Input
+                        placeholder="Invoice or order memo"
+                        disabled={createMutation.isPending}
+                        className="h-9 rounded-lg bg-background text-xs"
+                        {...field}
                       />
                     </FormControl>
-                    <FormMessage className="text-[11px]" />
+                    <FormMessage className="text-xs" />
                   </FormItem>
                 )}
               />
 
-              <DialogFooter className="pt-4 border-t border-border gap-2 sm:gap-0">
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => handleOpenChange(false)} 
+              <DialogFooter className="pt-3 border-t border-border gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleOpenChange(false)}
                   disabled={createMutation.isPending}
-                  className="rounded-xl h-10 text-xs font-bold"
+                  className="rounded-lg h-9 text-xs font-medium"
                 >
                   Cancel
                 </Button>
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   disabled={createMutation.isPending}
-                  className="rounded-xl h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs gap-1.5 shadow-md shadow-primary/20"
+                  className="rounded-lg h-9 text-xs font-medium gap-1.5"
                 >
-                  {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                  <span>Generate Payment URL</span>
+                  {createMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>Create link</span>
                 </Button>
               </DialogFooter>
             </form>

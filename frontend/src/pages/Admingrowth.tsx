@@ -1,25 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { ComponentType } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Activity,
-  Banknote,
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  IndianRupee,
-  Lock,
-  ShieldCheck,
-  Store,
-  TrendingUp,
-  Users,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, Clock, Lock, RefreshCw, XCircle } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -104,44 +88,60 @@ async function fetchAdminGrowthStats(authHeader: string): Promise<AdminGrowthSta
   return response.json();
 }
 
-function StatusBadge({ status }: { status: RecentTransaction["status"] }) {
+function StatusLabel({ status }: { status: RecentTransaction["status"] }) {
   if (status === "CONFIRMED") {
-    return <Badge className="bg-green-500/10 text-green-500 border-green-500/20">Confirmed</Badge>;
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-medium text-success">
+        <CheckCircle2 className="h-3 w-3" />
+        Confirmed
+      </span>
+    );
   }
   if (status === "REJECTED") {
-    return <Badge className="bg-red-500/10 text-red-500 border-red-500/20">Rejected</Badge>;
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
+        <XCircle className="h-3 w-3" />
+        Rejected
+      </span>
+    );
   }
-  return <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20">Pending</Badge>;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-warning">
+      <Clock className="h-3 w-3" />
+      Pending
+    </span>
+  );
 }
 
 function StatCard({
   title,
   value,
   detail,
-  icon: Icon,
 }: {
   title: string;
   value: string | number;
   detail: string;
-  icon: ComponentType<{ className?: string }>;
 }) {
   return (
-    <Card className="border-none bg-card p-6 rounded-[2rem] shadow-sm">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">{title}</p>
-          <h3 className="mt-3 text-3xl font-black text-foreground">{value}</h3>
-          <p className="mt-2 text-xs font-bold text-muted-foreground">{detail}</p>
-        </div>
-        <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center">
-          <Icon className="h-6 w-6 text-primary" />
-        </div>
+    <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-3">
+      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      <div>
+        <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+          {value}
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
       </div>
-    </Card>
+    </div>
   );
 }
 
-function AdminLogin({ onLogin, error }: { onLogin: (authHeader: string) => void; error?: string }) {
+function AdminLogin({
+  onLogin,
+  error,
+}: {
+  onLogin: (authHeader: string) => void;
+  error?: string;
+}) {
   const [adminId, setAdminId] = useState("");
   const [password, setPassword] = useState("");
 
@@ -152,42 +152,59 @@ function AdminLogin({ onLogin, error }: { onLogin: (authHeader: string) => void;
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
-      <Card className="w-full max-w-sm p-7 rounded-[2rem] border-none shadow-2xl">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4 font-sans">
+      <div className="w-full max-w-sm rounded-xl bg-card border border-border p-6 sm:p-7">
         <div className="flex items-center gap-3 mb-6">
-          <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center">
-            <Lock className="h-6 w-6 text-primary" />
+          <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+            <Lock className="h-4 w-4" />
           </div>
           <div>
-            <h1 className="text-2xl font-black text-foreground">Admingrowth</h1>
-            <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Admin only</p>
+            <h1 className="text-lg font-bold tracking-tight text-foreground">System Analytics</h1>
+            <p className="text-xs text-muted-foreground">Administrator access required</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-foreground">Admin ID</label>
-            <Input value={adminId} onChange={(e) => setAdminId(e.target.value)} autoComplete="username" />
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-foreground">Admin ID</label>
+            <Input
+              value={adminId}
+              onChange={(e) => setAdminId(e.target.value)}
+              autoComplete="username"
+              className="h-10 rounded-lg bg-background"
+            />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-foreground">Password</label>
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-foreground">Password</label>
+            <Input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              className="h-10 rounded-lg bg-background"
+            />
           </div>
-          {error && <p className="text-sm font-bold text-red-500">{error}</p>}
-          <Button type="submit" className="w-full font-black" disabled={!adminId || !password}>
-            Open System Analytics
+          {error && <p className="text-xs font-medium text-destructive">{error}</p>}
+          <Button
+            type="submit"
+            className="w-full h-10 rounded-lg text-sm font-medium"
+            disabled={!adminId || !password}
+          >
+            Unlock dashboard
           </Button>
         </form>
-      </Card>
+      </div>
     </div>
   );
 }
 
 export default function Admingrowth() {
-  const [authHeader, setAuthHeader] = useState(() => sessionStorage.getItem(adminAuthStorageKey) || "");
+  const [authHeader, setAuthHeader] = useState(
+    () => sessionStorage.getItem(adminAuthStorageKey) || ""
+  );
   const [loginError, setLoginError] = useState("");
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["admin-growth", authHeader],
     queryFn: () => fetchAdminGrowthStats(authHeader),
     enabled: !!authHeader,
@@ -199,9 +216,9 @@ export default function Admingrowth() {
   const statusData = useMemo(() => {
     if (!data) return [];
     return [
-      { name: "Confirmed", value: data.confirmedTransactions, color: "#22C55E" },
-      { name: "Pending", value: data.pendingTransactions, color: "#F59E0B" },
-      { name: "Rejected", value: data.rejectedTransactions, color: "#EF4444" },
+      { name: "Confirmed", value: data.confirmedTransactions, color: "var(--success)" },
+      { name: "Pending", value: data.pendingTransactions, color: "var(--warning)" },
+      { name: "Rejected", value: data.rejectedTransactions, color: "var(--destructive)" },
     ];
   }, [data]);
 
@@ -218,7 +235,10 @@ export default function Admingrowth() {
   const topMerchantChartData = useMemo(() => {
     if (!data) return [];
     return data.topMerchants.map((merchant) => ({
-      name: merchant.businessName.length > 14 ? `${merchant.businessName.slice(0, 14)}...` : merchant.businessName,
+      name:
+        merchant.businessName.length > 14
+          ? `${merchant.businessName.slice(0, 14)}...`
+          : merchant.businessName,
       amount: Math.round(merchant.totalAmount / 100),
       transactions: merchant.transactionCount,
     }));
@@ -242,76 +262,157 @@ export default function Admingrowth() {
     setLoginError((error as Error).message);
   }, [error]);
 
-  if (!authHeader) {
-    return <AdminLogin onLogin={handleLogin} error={loginError} />;
-  }
-
-  if (error) {
-    return <AdminLogin onLogin={handleLogin} error={(error as Error).message} />;
+  if (!authHeader || error) {
+    return <AdminLogin onLogin={handleLogin} error={error ? (error as Error).message : loginError} />;
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="space-y-8 p-8 pt-10 max-w-7xl mx-auto">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="min-h-screen bg-background text-foreground font-sans">
+      <div className="space-y-6 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+        <div className="workspace-page-header flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-black uppercase tracking-widest text-primary">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Admin System View
-            </div>
-            <h1 className="mt-3 text-4xl font-black tracking-tight text-foreground">Admingrowth</h1>
-            <p className="mt-2 text-sm font-bold text-muted-foreground">
-              Whole-system analytics across all merchants and all transactions.
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              System Analytics
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Aggregate metrics across all merchants and payment requests.
             </p>
           </div>
-          <div className="flex gap-3">
-            <Button variant="outline" onClick={() => refetch()}>Refresh</Button>
-            <Button variant="destructive" onClick={handleLogout}>Lock</Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 text-xs font-medium"
+              onClick={() => refetch()}
+              disabled={isFetching}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 text-xs font-medium text-destructive border-destructive/30 hover:bg-destructive/10"
+              onClick={handleLogout}
+            >
+              Lock
+            </Button>
           </div>
         </div>
 
         {isLoading ? (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 8 }).map((_, index) => (
-              <Skeleton key={index} className="h-36 rounded-[2rem]" />
+              <Skeleton key={index} className="h-28 rounded-xl" />
             ))}
           </div>
         ) : data ? (
           <>
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-              <StatCard title="Total Merchants" value={data.totalMerchants} detail={`${data.todayMerchants} joined today`} icon={Store} />
-              <StatCard title="Total Transactions" value={data.totalTransactions} detail={`${data.todayTransactions} created today`} icon={CreditCard} />
-              <StatCard title="All Transaction Amount" value={formatRupees(data.totalAmount)} detail="Irrespective of merchant or status" icon={IndianRupee} />
-              <StatCard title="Confirmed Amount" value={formatRupees(data.confirmedAmount)} detail="All confirmed collections" icon={Banknote} />
-              <StatCard title="Pending" value={data.pendingTransactions} detail="Awaiting verification" icon={Clock} />
-              <StatCard title="Confirmed" value={data.confirmedTransactions} detail={`${data.successRate}% success rate`} icon={CheckCircle2} />
-              <StatCard title="Rejected" value={data.rejectedTransactions} detail="Declined payment requests" icon={XCircle} />
-              <StatCard title="Average Ticket" value={formatRupees(data.averageTransactionAmount)} detail={`${formatRupees(data.todayAmount)} today`} icon={TrendingUp} />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard
+                title="Total merchants"
+                value={data.totalMerchants}
+                detail={`${data.todayMerchants} joined today`}
+              />
+              <StatCard
+                title="Total transactions"
+                value={data.totalTransactions}
+                detail={`${data.todayTransactions} created today`}
+              />
+              <StatCard
+                title="Total volume"
+                value={formatRupees(data.totalAmount)}
+                detail="All merchants and statuses"
+              />
+              <StatCard
+                title="Confirmed volume"
+                value={formatRupees(data.confirmedAmount)}
+                detail="Confirmed collections"
+              />
+              <StatCard
+                title="Pending"
+                value={data.pendingTransactions}
+                detail="Awaiting review"
+              />
+              <StatCard
+                title="Confirmed"
+                value={data.confirmedTransactions}
+                detail={`${data.successRate}% confirmation rate`}
+              />
+              <StatCard
+                title="Rejected"
+                value={data.rejectedTransactions}
+                detail="Declined requests"
+              />
+              <StatCard
+                title="Average ticket"
+                value={formatRupees(data.averageTransactionAmount)}
+                detail={`${formatRupees(data.todayAmount)} today`}
+              />
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-12">
-              <Card className="lg:col-span-8 border-none bg-card p-6 rounded-[2.5rem] shadow-sm">
-                <h2 className="text-lg font-black text-foreground mb-6">14-Day System Growth</h2>
-                <div className="h-[320px]">
+            <div className="grid gap-5 lg:grid-cols-12">
+              <div className="lg:col-span-8 rounded-xl bg-card border border-border p-5 sm:p-6">
+                <h2 className="text-sm font-semibold text-foreground mb-5">14-day growth</h2>
+                <div className="h-[300px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={dailyData}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                      <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fontSize: 11, fontWeight: 700, fill: "#9CA3AF" }} />
-                      <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fontWeight: 700, fill: "#9CA3AF" }} />
-                      <Tooltip contentStyle={{ borderRadius: 16, border: "none", boxShadow: "0 12px 30px rgba(0,0,0,0.12)" }} />
-                      <Line type="monotone" dataKey="amount" name="Amount (Rs)" stroke="#10B981" strokeWidth={4} dot={{ r: 4 }} />
-                      <Line type="monotone" dataKey="transactions" name="Transactions" stroke="#2563EB" strokeWidth={3} dot={{ r: 3 }} />
+                    <LineChart data={dailyData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                      <XAxis
+                        dataKey="date"
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                      />
+                      <YAxis
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "var(--popover)",
+                          borderColor: "var(--border)",
+                          borderRadius: "0.5rem",
+                          fontSize: "12px",
+                          color: "var(--popover-foreground)",
+                        }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="amount"
+                        name="Amount (₹)"
+                        stroke="var(--chart-1)"
+                        strokeWidth={2}
+                        dot={{ r: 3, fill: "var(--chart-1)" }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="transactions"
+                        name="Transactions"
+                        stroke="var(--success)"
+                        strokeWidth={2}
+                        dot={{ r: 2.5, fill: "var(--success)" }}
+                      />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
-              </Card>
+              </div>
 
-              <Card className="lg:col-span-4 border-none bg-card p-6 rounded-[2.5rem] shadow-sm">
-                <h2 className="text-lg font-black text-foreground mb-6">Status Mix</h2>
-                <div className="h-[250px] relative">
+              <div className="lg:col-span-4 rounded-xl bg-card border border-border p-5 sm:p-6 flex flex-col justify-between">
+                <h2 className="text-sm font-semibold text-foreground mb-4">Status mix</h2>
+                <div className="h-[210px] relative">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={statusData} cx="50%" cy="50%" innerRadius={62} outerRadius={92} paddingAngle={6} dataKey="value">
+                      <Pie
+                        data={statusData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={56}
+                        outerRadius={78}
+                        paddingAngle={4}
+                        dataKey="value"
+                      >
                         {statusData.map((entry) => (
                           <Cell key={entry.name} fill={entry.color} stroke="none" />
                         ))}
@@ -319,75 +420,119 @@ export default function Admingrowth() {
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-3xl font-black">{data.totalTransactions}</span>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Transactions</span>
+                    <span className="text-2xl font-bold tabular-nums">{data.totalTransactions}</span>
+                    <span className="text-[11px] text-muted-foreground">Total</span>
                   </div>
                 </div>
-                <div className="mt-5 space-y-3">
+                <div className="mt-4 divide-y divide-border text-xs">
                   {statusData.map((item) => (
-                    <div key={item.name} className="flex items-center justify-between text-sm font-bold">
-                      <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />{item.name}</span>
-                      <span>{item.value}</span>
+                    <div key={item.name} className="flex items-center justify-between py-2.5">
+                      <span className="inline-flex items-center gap-2">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        {item.name}
+                      </span>
+                      <span className="font-mono font-semibold tabular-nums">{item.value}</span>
                     </div>
                   ))}
                 </div>
-              </Card>
+              </div>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-12">
-              <Card className="lg:col-span-5 border-none bg-card p-6 rounded-[2.5rem] shadow-sm">
-                <div className="flex items-center gap-3 mb-6">
-                  <Users className="h-5 w-5 text-primary" />
-                  <h2 className="text-lg font-black text-foreground">Top Merchants</h2>
-                </div>
-                <div className="h-[260px] mb-6">
+            <div className="grid gap-5 lg:grid-cols-12">
+              <div className="lg:col-span-5 rounded-xl bg-card border border-border p-5 sm:p-6">
+                <h2 className="text-sm font-semibold text-foreground mb-5">Top merchants</h2>
+                <div className="h-[240px] mb-5">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={topMerchantChartData}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                      <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#9CA3AF" }} />
-                      <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: "#9CA3AF" }} />
-                      <Tooltip contentStyle={{ borderRadius: 16, border: "none", boxShadow: "0 12px 30px rgba(0,0,0,0.12)" }} />
-                      <Bar dataKey="amount" name="Amount (Rs)" fill="#10B981" radius={[8, 8, 0, 0]} />
+                    <BarChart
+                      data={topMerchantChartData}
+                      margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                      <XAxis
+                        dataKey="name"
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      />
+                      <YAxis
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "var(--popover)",
+                          borderColor: "var(--border)",
+                          borderRadius: "0.5rem",
+                          fontSize: "12px",
+                          color: "var(--popover-foreground)",
+                        }}
+                      />
+                      <Bar
+                        dataKey="amount"
+                        name="Amount (₹)"
+                        fill="var(--chart-1)"
+                        radius={[4, 4, 0, 0]}
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="space-y-4">
+                <div className="divide-y divide-border">
                   {data.topMerchants.map((merchant) => (
-                    <div key={merchant.id} className="rounded-2xl border border-border/60 p-4">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="min-w-0">
-                          <p className="font-black text-foreground truncate">{merchant.businessName}</p>
-                          <p className="text-xs text-muted-foreground truncate">{merchant.email}</p>
-                        </div>
-                        <p className="text-sm font-black text-primary">{formatRupees(merchant.totalAmount)}</p>
+                    <div
+                      key={merchant.id}
+                      className="flex items-start justify-between gap-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-foreground truncate">
+                          {merchant.businessName}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {merchant.email}
+                        </p>
                       </div>
+                      <p className="text-xs font-semibold text-foreground tabular-nums shrink-0">
+                        {formatRupees(merchant.totalAmount)}
+                      </p>
                     </div>
                   ))}
                 </div>
-              </Card>
+              </div>
 
-              <Card className="lg:col-span-7 border-none bg-card p-6 rounded-[2.5rem] shadow-sm">
-                <div className="flex items-center gap-3 mb-6">
-                  <Activity className="h-5 w-5 text-primary" />
-                  <h2 className="text-lg font-black text-foreground">Recent System Transactions</h2>
+              <div className="lg:col-span-7 rounded-xl bg-card border border-border overflow-hidden">
+                <div className="px-5 sm:px-6 py-4 border-b border-border">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Recent system transactions
+                  </h2>
                 </div>
-                <div className="space-y-3">
+                <div className="divide-y divide-border">
                   {data.recentTransactions.map((transaction) => (
-                    <div key={transaction.id} className="flex items-center justify-between gap-4 rounded-2xl border border-border/60 p-4">
+                    <div
+                      key={transaction.id}
+                      className="flex items-center justify-between gap-4 px-5 sm:px-6 py-3.5"
+                    >
                       <div className="min-w-0">
-                        <p className="text-sm font-black text-foreground truncate">{transaction.merchantName}</p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {transaction.orderId} - {transaction.customerName || transaction.customerEmail || "Anonymous"}
+                        <p className="text-xs font-semibold text-foreground truncate">
+                          {transaction.merchantName}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          <span className="font-mono">{transaction.orderId}</span> ·{" "}
+                          {transaction.customerName || transaction.customerEmail || "Anonymous"}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-sm font-black text-foreground">{formatRupees(transaction.amount)}</p>
-                        <div className="mt-1"><StatusBadge status={transaction.status} /></div>
+                        <p className="text-xs font-semibold text-foreground tabular-nums">
+                          {formatRupees(transaction.amount)}
+                        </p>
+                        <StatusLabel status={transaction.status} />
                       </div>
                     </div>
                   ))}
                 </div>
-              </Card>
+              </div>
             </div>
           </>
         ) : null}
