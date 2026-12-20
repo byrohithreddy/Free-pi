@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  Copy,
   FlaskConical,
   KeyRound,
   Moon,
@@ -16,24 +15,7 @@ import {
 } from "lucide-react";
 import { BsQrCode } from "react-icons/bs";
 import { Button } from "@/components/ui/button";
-
-const REQUEST_SNIPPET = `curl -X POST https://your-domain.com/api/payments \\
-  -H "X-API-Key: sk_live_your_secret_key" \\
-  -H "Content-Type: application/json" \\
-  -H "Idempotency-Key: order_1042" \\
-  -d '{
-    "amount": 49900,
-    "orderId": "ORD-1042",
-    "description": "Pro Plan — Monthly"
-  }'`;
-
-const RESPONSE_SNIPPET = `{
-  "transactionId": "TXN_20261017_89AB12CD",
-  "orderId": "ORD-1042",
-  "amount": 49900,
-  "status": "PENDING",
-  "paymentUrl": "https://your-domain.com/pay/TXN_20261017_89AB12CD"
-}`;
+import { ApiDocsSection } from "@/components/ApiDocsSection";
 
 const FLOW_STEPS = [
   {
@@ -100,8 +82,6 @@ const FAQS = [
 const UPI_APPS = ["Google Pay", "PhonePe", "Paytm", "BHIM", "Amazon Pay", "Cred UPI"];
 
 export default function Landing() {
-  const [copiedBlock, setCopiedBlock] = useState<"request" | "response" | null>(null);
-  const [activeTab, setActiveTab] = useState<"request" | "response">("request");
   const [isDark, setIsDark] = useState(() => {
     try {
       return localStorage.getItem("fp_theme") !== "light";
@@ -118,13 +98,6 @@ export default function Landing() {
     }
     document.documentElement.classList.toggle("dark", isDark);
   }, [isDark]);
-
-  const handleCopy = (kind: "request" | "response") => {
-    const text = kind === "request" ? REQUEST_SNIPPET : RESPONSE_SNIPPET;
-    navigator.clipboard.writeText(text);
-    setCopiedBlock(kind);
-    setTimeout(() => setCopiedBlock(null), 1800);
-  };
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
@@ -145,7 +118,7 @@ export default function Landing() {
               How it works
             </a>
             <a href="#api" className="hover:text-foreground transition-colors whitespace-nowrap">
-              API
+              API Docs
             </a>
             <a href="#features" className="hover:text-foreground transition-colors whitespace-nowrap">
               Features
@@ -313,97 +286,10 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* API Section */}
-        <section id="api" className="border-b border-border bg-muted/40">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-            <div className="lg:col-span-5 space-y-4">
-              <p className="text-xs font-semibold text-primary">Developer API</p>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                One endpoint. Predictable responses.
-              </h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                Send an amount in paise and an order reference. Free Pi returns a hosted checkout URL, supports idempotency keys, and lets customers submit their UTR straight from checkout.
-              </p>
-
-              <ul className="space-y-2.5 pt-2 text-sm text-muted-foreground">
-                <li className="flex items-start gap-2.5">
-                  <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                  <span>O(1) SHA-256 hashed secret API keys</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                  <span>Optional Idempotency-Key header prevents duplicate orders</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                  <span>Built-in API Playground for live testing</span>
-                </li>
-              </ul>
-
-              <div className="pt-2">
-                <Button asChild variant="secondary" size="sm">
-                  <Link href="/playground">
-                    <FlaskConical className="h-3.5 w-3.5" />
-                    <span>Try it in API Playground</span>
-                  </Link>
-                </Button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7">
-              <div className="rounded-xl bg-card border border-border overflow-hidden">
-                <div className="px-4 h-12 border-b border-border bg-background/60 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-1 p-1 rounded-lg bg-muted border border-border">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("request")}
-                      className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                        activeTab === "request"
-                          ? "bg-accent text-accent-foreground border border-primary/30"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      POST /api/payments
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("response")}
-                      className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                        activeTab === "response"
-                          ? "bg-accent text-accent-foreground border border-primary/30"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      201 Response
-                    </button>
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleCopy(activeTab)}
-                    className="h-8"
-                  >
-                    {copiedBlock === activeTab ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-primary" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-
-                <pre className="p-5 text-[12.5px] leading-relaxed font-mono text-foreground overflow-x-auto bg-card">
-                  <code>{activeTab === "request" ? REQUEST_SNIPPET : RESPONSE_SNIPPET}</code>
-                </pre>
-              </div>
-            </div>
+        {/* API Documentation Section */}
+        <section id="api" className="border-b border-border bg-muted/40 scroll-mt-16">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+            <ApiDocsSection variant="landing" />
           </div>
         </section>
 

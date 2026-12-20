@@ -8,6 +8,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { ApiDocsSection } from "@/components/ApiDocsSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,26 +75,6 @@ export default function ApiKeys() {
   };
 
   if (!merchant) return null;
-
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://your-domain.com";
-
-  const curlExample = `curl -X POST ${origin}/api/payments \\
-  -H "Content-Type: application/json" \\
-  -H "X-API-Key: sk_live_your_secret_key" \\
-  -d '{
-    "amount": 49900,
-    "orderId": "ORD-98214",
-    "description": "Pro Subscription"
-  }'`;
-
-  const responseExample = `{
-  "transactionId": "TXN_20261017_89AB12CD",
-  "paymentUrl": "${origin}/pay/TXN_20261017_89AB12CD",
-  "amount": 49900,
-  "orderId": "ORD-98214",
-  "status": "PENDING"
-}`;
 
   return (
     <AppLayout>
@@ -190,7 +171,9 @@ export default function ApiKeys() {
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Safe to use as a merchant identifier in lookups and integrations.
+                Merchant identifier for lookups and support. Do not pass this in{" "}
+                <code className="font-mono text-foreground">X-API-Key</code> — use your{" "}
+                <code className="font-mono text-foreground">sk_live_</code> secret key instead.
               </p>
             </div>
 
@@ -266,42 +249,12 @@ export default function ApiKeys() {
           </div>
         </div>
 
-        {/* Integration Guide */}
-        <div className="rounded-xl bg-card border border-border overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 border-b border-border flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">Quick cURL example</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Create a hosted UPI payment link in one POST request.
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs font-medium gap-1.5 shrink-0"
-              onClick={() => copyToClipboard(curlExample, "cURL example")}
-            >
-              {copiedKey === "cURL example" ? (
-                <Check className="h-3.5 w-3.5 text-success" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              <span>Copy</span>
-            </Button>
-          </div>
-
-          <div className="p-5 sm:p-6 space-y-4">
-            <pre className="p-4 rounded-lg bg-background text-foreground font-mono text-xs leading-relaxed overflow-x-auto border border-border">
-              {curlExample}
-            </pre>
-
-            <div>
-              <p className="text-xs font-medium text-muted-foreground mb-2">Example response</p>
-              <pre className="p-4 rounded-lg bg-background text-foreground font-mono text-xs leading-relaxed overflow-x-auto border border-border">
-                {responseExample}
-              </pre>
-            </div>
-          </div>
+        {/* Detailed Interactive Integration Docs */}
+        <div className="pt-4 border-t border-border">
+          <ApiDocsSection
+            variant="dashboard"
+            publicKey={newKeys?.public || merchant.apiKeyPublic}
+          />
         </div>
       </div>
     </AppLayout>
