@@ -67,11 +67,11 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     try {
       const saved = localStorage.getItem("fp_theme");
-      if (saved) return saved === "dark";
+      if (saved === "light") return false;
     } catch {
       // ignore storage access issues
     }
-    return false;
+    return true;
   });
   const [supportOpen, setSupportOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -163,14 +163,14 @@ export function AppLayout({ children }: AppLayoutProps) {
                           isActive={isActive}
                           className={`h-9 px-2.5 rounded-lg text-[13px] transition-colors ${
                             isActive
-                              ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
-                              : "text-muted-foreground font-medium hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                              ? "bg-sidebar-accent text-sidebar-accent-foreground border border-primary/30 font-semibold"
+                              : "text-muted-foreground font-medium border border-transparent hover:text-sidebar-foreground hover:bg-secondary"
                           }`}
                         >
                           <Link href={item.href} className="flex items-center gap-2.5 w-full">
                             <item.icon
                               className={`h-4 w-4 shrink-0 ${
-                                isActive ? "text-primary" : "text-muted-foreground"
+                                isActive ? "text-sidebar-primary" : "text-muted-foreground"
                               }`}
                             />
                             <span>{item.label}</span>
@@ -198,14 +198,14 @@ export function AppLayout({ children }: AppLayoutProps) {
                           isActive={isActive}
                           className={`h-9 px-2.5 rounded-lg text-[13px] transition-colors ${
                             isActive
-                              ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
-                              : "text-muted-foreground font-medium hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
+                              ? "bg-sidebar-accent text-sidebar-accent-foreground border border-primary/30 font-semibold"
+                              : "text-muted-foreground font-medium border border-transparent hover:text-sidebar-foreground hover:bg-secondary"
                           }`}
                         >
                           <Link href={item.href} className="flex items-center gap-2.5 w-full">
                             <item.icon
                               className={`h-4 w-4 shrink-0 ${
-                                isActive ? "text-primary" : "text-muted-foreground"
+                                isActive ? "text-sidebar-primary" : "text-muted-foreground"
                               }`}
                             />
                             <span>{item.label}</span>
@@ -266,14 +266,16 @@ export function AppLayout({ children }: AppLayoutProps) {
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setSupportOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg border border-border bg-card hover:bg-accent text-xs font-medium text-foreground transition-colors cursor-pointer"
+                className="h-8 px-3"
               >
-                <Headphones className="h-3.5 w-3.5 text-muted-foreground" />
+                <Headphones className="h-3.5 w-3.5 text-primary" />
                 <span className="hidden sm:inline">Support</span>
-              </button>
+              </Button>
 
               <div className="h-5 w-px bg-border hidden sm:block" />
 

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatRupees } from "@/lib/utils";
 import { CheckCircle2, Clock, Lock, RefreshCw, XCircle } from "lucide-react";
 import {
   Bar,
@@ -67,13 +68,6 @@ type AdminGrowthStats = {
 };
 
 const adminAuthStorageKey = "fp_admin_growth_auth";
-
-const formatRupees = (paise: number) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(paise / 100);
 
 async function fetchAdminGrowthStats(authHeader: string): Promise<AdminGrowthStats> {
   const response = await fetch(`/api/merchant/admin-growth`, {
@@ -155,7 +149,7 @@ function AdminLogin({
     <div className="min-h-screen bg-background flex items-center justify-center p-4 font-sans">
       <div className="w-full max-w-sm rounded-xl bg-card border border-border p-6 sm:p-7">
         <div className="flex items-center gap-3 mb-6">
-          <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+          <div className="h-10 w-10 rounded-lg bg-accent border border-primary/25 text-primary flex items-center justify-center">
             <Lock className="h-4 w-4" />
           </div>
           <div>

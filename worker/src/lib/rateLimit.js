@@ -24,7 +24,7 @@ export function resolveClientIp(request) {
 }
 
 export function resolveTier(path, method) {
-  if (path === '/' || path === '/api/healthz') return null;
+  if (path === '/api/healthz') return null;
 
   if ((path === '/api/auth/login' || path === '/api/auth/register') && method === 'POST') {
     return RATE_LIMIT_TIERS.auth;

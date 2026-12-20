@@ -1,5 +1,5 @@
-<svg stroke="#ffffff" fill="#ffffff" stroke-width="0" viewBox="0 0 24 24" height="32" width="32" xmlns="http://www.w3.org/2000/svg">
-  <rect width="24" height="24" rx="5" fill="#2563EB" stroke="none" />
+<svg stroke="#8CB31D" fill="#8CB31D" stroke-width="0" viewBox="0 0 24 24" height="32" width="32" xmlns="http://www.w3.org/2000/svg">
+  <rect width="24" height="24" rx="5" fill="#2D3F0E" stroke="none" />
   <g transform="translate(4 4)">
     <path stroke="none" d="M0 0h7v7H0V0zm1 1v5h5V1H1z"></path>
     <path stroke="none" d="M2 2h3v3H2V2z"></path>

@@ -122,13 +122,13 @@ export default function Settings() {
           <TabsList className="bg-muted border border-border p-1 rounded-lg h-9 inline-flex">
             <TabsTrigger
               value="profile"
-              className="rounded-md px-3 h-7 text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+              className="rounded-md px-3.5 h-7 text-xs font-medium data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:border data-[state=active]:border-primary/30"
             >
               Business profile
             </TabsTrigger>
             <TabsTrigger
               value="security"
-              className="rounded-md px-3 h-7 text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+              className="rounded-md px-3.5 h-7 text-xs font-medium data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:border data-[state=active]:border-primary/30"
             >
               Security
             </TabsTrigger>

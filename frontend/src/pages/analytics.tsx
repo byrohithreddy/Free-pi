@@ -6,6 +6,7 @@ import {
   getListPaymentsQueryKey,
 } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { formatRupees } from "@/lib/utils";
 import {
   BarChart,
   Bar,
@@ -21,15 +22,6 @@ import {
   Line,
 } from "recharts";
 import { format, subDays, isSameDay } from "date-fns";
-
-const formatRupees = (paise: number) => {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(paise / 100);
-};
 
 export default function Analytics() {
   const [timeRange, setTimeRange] = useState<"7" | "15" | "30">("7");
@@ -133,10 +125,10 @@ export default function Analytics() {
                 type="button"
                 onClick={() => setTimeRange(range)}
                 aria-pressed={timeRange === range}
-                className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   timeRange === range
-                    ? "bg-card text-foreground shadow-xs border border-border/80"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "bg-accent text-accent-foreground border border-primary/30 font-semibold"
+                    : "text-muted-foreground border border-transparent hover:text-foreground"
                 }`}
               >
                 {range} days
@@ -147,13 +139,15 @@ export default function Analytics() {
 
         {/* KPI row */}
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-3">
-            <span className="text-xs font-medium text-muted-foreground">Period revenue</span>
+          <div className="rounded-xl bg-brand-panel text-brand-panel-foreground border border-brand-panel-border p-5 flex flex-col justify-between gap-3">
+            <span className="text-xs font-medium text-brand-panel-muted">Period revenue</span>
             <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-brand-panel-foreground tabular-nums">
                 {formatRupees(periodRevenue)}
               </p>
-              <p className="text-xs text-muted-foreground mt-1">Confirmed in last {timeRange}d</p>
+              <p className="text-xs text-brand-panel-accent font-medium mt-1">
+                Confirmed in last {timeRange}d
+              </p>
             </div>
           </div>
 

@@ -374,11 +374,7 @@ export default function ApiPlayground() {
               </Alert>
             )}
 
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full h-10 rounded-lg font-medium text-sm gap-2"
-            >
+            <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -420,7 +416,7 @@ export default function ApiPlayground() {
               </Button>
             </div>
             <div className="p-5">
-              <pre className="p-4 rounded-lg bg-muted/40 text-foreground font-mono text-[11.5px] leading-relaxed overflow-x-auto border border-border">
+              <pre className="p-4 rounded-lg bg-background text-foreground font-mono text-[11.5px] leading-relaxed overflow-x-auto border border-border">
                 {curlPreview}
               </pre>
             </div>
@@ -471,7 +467,7 @@ export default function ApiPlayground() {
             <div className="p-5 space-y-4">
               {result ? (
                 <>
-                  <pre className="p-4 rounded-lg bg-muted/40 text-foreground font-mono text-[11.5px] leading-relaxed overflow-x-auto max-h-72 border border-border">
+                  <pre className="p-4 rounded-lg bg-background text-foreground font-mono text-[11.5px] leading-relaxed overflow-x-auto max-h-72 border border-border">
                     {result.body
                       ? JSON.stringify(result.body, null, 2)
                       : result.rawText || "(empty body)"}
@@ -479,10 +475,12 @@ export default function ApiPlayground() {
                   {result.ok && typeof result.body?.transactionId === "string" && (
                     <Button
                       type="button"
+                      variant="secondary"
+                      size="lg"
                       onClick={() =>
                         setLocation(`/pay/${encodeURIComponent(result.body!.transactionId)}`)
                       }
-                      className="w-full h-10 rounded-lg font-medium text-sm gap-2"
+                      className="w-full"
                     >
                       <span>Open payment page</span>
                       <ArrowRight className="h-4 w-4" />

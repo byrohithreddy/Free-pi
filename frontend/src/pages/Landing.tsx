@@ -40,19 +40,19 @@ const FLOW_STEPS = [
     number: "01",
     title: "Create a payment link",
     description:
-      "Call POST /api/payments with an amount in paise, an order ID, and an optional return URL — or create one straight from the dashboard.",
+      "Call POST /api/payments with an amount in paise and an order ID — or create a link directly from the merchant console.",
   },
   {
     number: "02",
     title: "Customer pays with any UPI app",
     description:
-      "Free Pi renders a hosted checkout page with a scannable QR code and deep link for Google Pay, PhonePe, Paytm, and BHIM.",
+      "Free Pi renders a hosted checkout page with a high-contrast QR code and deep links for Google Pay, PhonePe, Paytm, and BHIM.",
   },
   {
     number: "03",
     title: "UTR submitted and verified",
     description:
-      "Customers enter their UTR reference after paying. You review and confirm or reject each request directly inside the dashboard.",
+      "Customers enter their 12-digit UTR after paying. Review and confirm or decline each request straight from your dashboard.",
   },
 ];
 
@@ -104,9 +104,9 @@ export default function Landing() {
   const [activeTab, setActiveTab] = useState<"request" | "response">("request");
   const [isDark, setIsDark] = useState(() => {
     try {
-      return localStorage.getItem("fp_theme") === "dark";
+      return localStorage.getItem("fp_theme") !== "light";
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -128,50 +128,51 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
-      {/* Header: strict 3-zone contract */}
+      {/* Top Bar Contract: Brand | Nav links | Primary action */}
       <header className="sticky top-0 z-30 h-16 border-b border-border bg-background/95 backdrop-blur-sm">
         <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-6">
           <Link href="/" className="inline-flex items-center gap-2.5 shrink-0">
             <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
               <BsQrCode className="h-4 w-4" />
             </div>
-            <span className="text-[15px] font-bold tracking-tight text-foreground">Free Pi</span>
+            <span className="text-[15px] font-bold tracking-tight text-foreground whitespace-nowrap">
+              Free Pi
+            </span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-[13px] font-medium text-muted-foreground">
-            <a href="#how-it-works" className="hover:text-foreground transition-colors">
+            <a href="#how-it-works" className="hover:text-foreground transition-colors whitespace-nowrap">
               How it works
             </a>
-            <a href="#api" className="hover:text-foreground transition-colors">
+            <a href="#api" className="hover:text-foreground transition-colors whitespace-nowrap">
               API
             </a>
-            <a href="#features" className="hover:text-foreground transition-colors">
+            <a href="#features" className="hover:text-foreground transition-colors whitespace-nowrap">
               Features
             </a>
-            <a href="#faq" className="hover:text-foreground transition-colors">
+            <a href="#faq" className="hover:text-foreground transition-colors whitespace-nowrap">
               FAQ
             </a>
-            <Link href="/playground" className="hover:text-foreground transition-colors">
+            <Link href="/playground" className="hover:text-foreground transition-colors whitespace-nowrap">
               Playground
             </Link>
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               onClick={() => setIsDark((prev) => !prev)}
               aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-              className="h-9 w-9 rounded-lg border border-border bg-card hover:bg-accent flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              className="h-9 w-9"
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <Link
-              href="/login"
-              className="hidden sm:inline-flex items-center h-9 px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Sign in
-            </Link>
-            <Button asChild size="sm" className="h-9 px-4 rounded-lg text-[13px] font-medium">
+            </Button>
+            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+              <Link href="/login">Sign in</Link>
+            </Button>
+            <Button asChild size="sm">
               <Link href="/register">Get started</Link>
             </Button>
           </div>
@@ -183,7 +184,7 @@ export default function Landing() {
         <section className="border-b border-border">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-6">
-              <p className="text-xs font-medium tracking-wide text-primary">
+              <p className="text-xs font-semibold tracking-wide text-primary">
                 Open-source UPI payment infrastructure
               </p>
               <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-bold tracking-[-0.035em] leading-[1.06] text-foreground [text-wrap:balance]">
@@ -194,88 +195,75 @@ export default function Landing() {
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button asChild size="lg" className="h-11 px-5 rounded-lg text-sm font-medium gap-2">
+                <Button asChild size="lg">
                   <Link href="/register">
                     <span>Create free account</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  size="lg"
-                  className="h-11 px-5 rounded-lg text-sm font-medium gap-2"
-                >
+                <Button asChild variant="secondary" size="lg">
                   <Link href="/playground">
-                    <FlaskConical className="h-4 w-4 text-muted-foreground" />
+                    <FlaskConical className="h-4 w-4" />
                     <span>Open API Playground</span>
                   </Link>
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-4 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-success" />
+                  <Check className="h-3.5 w-3.5 text-primary" />
                   Zero platform commission
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-success" />
+                  <Check className="h-3.5 w-3.5 text-primary" />
                   Direct to your UPI ID
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-success" />
+                  <Check className="h-3.5 w-3.5 text-primary" />
                   Manual UTR verification
                 </span>
               </div>
             </div>
 
-            {/* Clean flat checkout preview card */}
+            {/* Hosted Checkout Preview Card */}
             <div className="lg:col-span-5">
-              <div className="rounded-xl bg-card border border-border overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-border bg-muted/40 flex items-center justify-between text-xs">
-                  <span className="font-mono text-muted-foreground truncate">
-                    /pay/txn_9f4e2a1c8b
-                  </span>
-                  <span className="text-muted-foreground shrink-0">Hosted checkout</span>
+              <div className="rounded-2xl bg-card border border-border overflow-hidden">
+                <div className="px-5 py-4 bg-brand-panel border-b border-brand-panel-border flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-brand-panel-muted">Pay to</p>
+                    <p className="text-sm font-semibold text-brand-panel-foreground truncate">
+                      Acme Studio
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-[11px] text-brand-panel-muted">Amount</p>
+                    <p className="text-2xl font-bold tracking-tight text-brand-panel-foreground tabular-nums">
+                      ₹499.00
+                    </p>
+                  </div>
                 </div>
 
                 <div className="p-6 space-y-5">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-xs text-muted-foreground">Pay to</p>
-                      <p className="text-sm font-semibold text-foreground mt-0.5">Acme Studio</p>
-                      <p className="text-xs font-mono text-muted-foreground mt-0.5">
-                        acme@okhdfcbank
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs text-muted-foreground">Amount</p>
-                      <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums mt-0.5">
-                        ₹499.00
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg border border-border bg-muted/25 p-5 flex items-center justify-center">
-                    <div className="p-3 bg-white rounded-lg border border-border text-slate-900">
+                  <div className="rounded-xl border border-border bg-background p-5 flex items-center justify-center">
+                    <div className="p-3 bg-white rounded-xl text-[#0A0C09]">
                       <BsQrCode className="h-28 w-28" />
                     </div>
                   </div>
 
-                  <div className="space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between py-2 border-b border-border/70">
-                      <span className="text-muted-foreground">Order ID</span>
-                      <span className="font-mono font-medium text-foreground">ORD-1042</span>
+                  <dl className="divide-y divide-border text-xs">
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-muted-foreground">Order ID</dt>
+                      <dd className="font-mono font-medium text-foreground">ORD-1042</dd>
                     </div>
-                    <div className="flex items-center justify-between py-2 border-b border-border/70">
-                      <span className="text-muted-foreground">Verification</span>
-                      <span className="font-medium text-foreground">12-digit UTR entry</span>
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-muted-foreground">UPI ID</dt>
+                      <dd className="font-mono text-foreground">acme@okhdfcbank</dd>
                     </div>
-                    <div className="flex items-center justify-between py-2">
-                      <span className="text-muted-foreground">Status</span>
-                      <span className="font-mono text-foreground">Awaiting UTR</span>
+                    <div className="flex items-center justify-between py-2.5">
+                      <dt className="text-muted-foreground">Status</dt>
+                      <dd className="font-mono font-semibold text-primary">Awaiting UTR</dd>
                     </div>
-                  </div>
+                  </dl>
                 </div>
               </div>
             </div>
@@ -283,12 +271,12 @@ export default function Landing() {
         </section>
 
         {/* Supported UPI apps strip */}
-        <section className="border-b border-border bg-muted/30">
+        <section className="border-b border-border bg-muted/60">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-4">
             <span className="text-xs font-medium text-muted-foreground">
               Compatible with any standard UPI app
             </span>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-foreground/80">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-foreground/85">
               {UPI_APPS.map((app) => (
                 <span key={app}>{app}</span>
               ))}
@@ -300,7 +288,7 @@ export default function Landing() {
         <section id="how-it-works" className="border-b border-border">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
             <div className="max-w-xl mb-12">
-              <p className="text-xs font-medium text-primary mb-2">How it works</p>
+              <p className="text-xs font-semibold text-primary mb-2">How it works</p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Three steps from API call to verified payment.
               </h2>
@@ -312,8 +300,8 @@ export default function Landing() {
                   key={step.number}
                   className="rounded-xl bg-card border border-border p-6 flex flex-col gap-3"
                 >
-                  <span className="font-mono text-xs font-semibold text-primary tabular-nums">
-                    {step.number}.
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent border border-primary/25 font-mono text-xs font-semibold text-primary tabular-nums">
+                    {step.number}
                   </span>
                   <h3 className="text-base font-semibold text-foreground">{step.title}</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">
@@ -326,10 +314,10 @@ export default function Landing() {
         </section>
 
         {/* API Section */}
-        <section id="api" className="border-b border-border bg-muted/25">
+        <section id="api" className="border-b border-border bg-muted/40">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             <div className="lg:col-span-5 space-y-4">
-              <p className="text-xs font-medium text-primary">Developer API</p>
+              <p className="text-xs font-semibold text-primary">Developer API</p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 One endpoint. Predictable responses.
               </h2>
@@ -353,7 +341,7 @@ export default function Landing() {
               </ul>
 
               <div className="pt-2">
-                <Button asChild variant="outline" size="sm" className="h-9 gap-2 text-xs font-medium">
+                <Button asChild variant="secondary" size="sm">
                   <Link href="/playground">
                     <FlaskConical className="h-3.5 w-3.5" />
                     <span>Try it in API Playground</span>
@@ -364,14 +352,14 @@ export default function Landing() {
 
             <div className="lg:col-span-7">
               <div className="rounded-xl bg-card border border-border overflow-hidden">
-                <div className="px-4 h-11 border-b border-border bg-muted/40 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-1">
+                <div className="px-4 h-12 border-b border-border bg-background/60 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-1 p-1 rounded-lg bg-muted border border-border">
                     <button
                       type="button"
                       onClick={() => setActiveTab("request")}
-                      className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         activeTab === "request"
-                          ? "bg-card text-foreground border border-border"
+                          ? "bg-accent text-accent-foreground border border-primary/30"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -380,9 +368,9 @@ export default function Landing() {
                     <button
                       type="button"
                       onClick={() => setActiveTab("response")}
-                      className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      className={`px-3 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                         activeTab === "response"
-                          ? "bg-card text-foreground border border-border"
+                          ? "bg-accent text-accent-foreground border border-primary/30"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -390,14 +378,16 @@ export default function Landing() {
                     </button>
                   </div>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => handleCopy(activeTab)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    className="h-8"
                   >
                     {copiedBlock === activeTab ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-success" />
+                        <Check className="h-3.5 w-3.5 text-primary" />
                         <span>Copied</span>
                       </>
                     ) : (
@@ -406,7 +396,7 @@ export default function Landing() {
                         <span>Copy</span>
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
 
                 <pre className="p-5 text-[12.5px] leading-relaxed font-mono text-foreground overflow-x-auto bg-card">
@@ -417,31 +407,29 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* Asymmetric 12-col Features Bento */}
+        {/* Asymmetric Features Bento */}
         <section id="features" className="border-b border-border">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
             <div className="max-w-xl mb-12">
-              <p className="text-xs font-medium text-primary mb-2">Features</p>
+              <p className="text-xs font-semibold text-primary mb-2">Features</p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Everything needed to collect and reconcile UPI payments.
               </h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-              <div className="md:col-span-7 rounded-xl bg-card border border-border p-6 space-y-3">
-                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+              <div className="md:col-span-7 rounded-xl bg-brand-panel text-brand-panel-foreground border border-brand-panel-border p-6 space-y-3">
+                <div className="h-9 w-9 rounded-lg bg-brand-panel-accent text-[#0A0C09] flex items-center justify-center">
                   <LayoutDashboard className="h-4.5 w-4.5" />
                 </div>
-                <h3 className="text-base font-semibold text-foreground">
-                  Clean merchant console
-                </h3>
-                <p className="text-sm text-muted-foreground leading-relaxed max-w-lg">
+                <h3 className="text-base font-semibold">Clean merchant console</h3>
+                <p className="text-sm text-brand-panel-muted leading-relaxed max-w-lg">
                   Track confirmed revenue, pending UTR reviews, and daily volume trends in one place. Filter transactions by status, search by order ID or UTR, and confirm or reject in one click.
                 </p>
               </div>
 
               <div className="md:col-span-5 rounded-xl bg-card border border-border p-6 space-y-3">
-                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <div className="h-9 w-9 rounded-lg bg-accent border border-primary/25 text-primary flex items-center justify-center">
                   <RefreshCw className="h-4.5 w-4.5" />
                 </div>
                 <h3 className="text-base font-semibold text-foreground">
@@ -453,17 +441,17 @@ export default function Landing() {
               </div>
 
               <div className="md:col-span-4 rounded-xl bg-card border border-border p-6 space-y-3">
-                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <div className="h-9 w-9 rounded-lg bg-accent border border-primary/25 text-primary flex items-center justify-center">
                   <Smartphone className="h-4.5 w-4.5" />
                 </div>
                 <h3 className="text-base font-semibold text-foreground">Mobile UPI deep links</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  One tap launches the customer's installed UPI app with the exact amount and recipient VPA pre-filled.
+                  One tap launches the customer&apos;s installed UPI app with the exact amount and recipient VPA pre-filled.
                 </p>
               </div>
 
               <div className="md:col-span-4 rounded-xl bg-card border border-border p-6 space-y-3">
-                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <div className="h-9 w-9 rounded-lg bg-accent border border-primary/25 text-primary flex items-center justify-center">
                   <KeyRound className="h-4.5 w-4.5" />
                 </div>
                 <h3 className="text-base font-semibold text-foreground">Secure API keys</h3>
@@ -473,7 +461,7 @@ export default function Landing() {
               </div>
 
               <div className="md:col-span-4 rounded-xl bg-card border border-border p-6 space-y-3">
-                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                <div className="h-9 w-9 rounded-lg bg-accent border border-primary/25 text-primary flex items-center justify-center">
                   <ShieldCheck className="h-4.5 w-4.5" />
                 </div>
                 <h3 className="text-base font-semibold text-foreground">Honest manual control</h3>
@@ -485,11 +473,11 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* Roadmap (quiet, unboxed metadata) */}
-        <section className="border-b border-border bg-muted/25">
+        {/* Roadmap */}
+        <section className="border-b border-border bg-muted/40">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
             <div className="max-w-xl mb-10">
-              <p className="text-xs font-medium text-primary mb-2">Status & Roadmap</p>
+              <p className="text-xs font-semibold text-primary mb-2">Status & Roadmap</p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 What is shipped today and what comes next.
               </h2>
@@ -506,8 +494,8 @@ export default function Landing() {
                     <p className="text-xs text-muted-foreground mt-0.5">{item.description}</p>
                   </div>
                   <span
-                    className={`text-xs font-medium shrink-0 ${
-                      item.note === "Available" ? "text-success" : "text-muted-foreground"
+                    className={`text-xs font-semibold shrink-0 ${
+                      item.note === "Available" ? "text-primary" : "text-muted-foreground"
                     }`}
                   >
                     {item.note}
@@ -522,7 +510,7 @@ export default function Landing() {
         <section id="faq" className="border-b border-border">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
             <div className="max-w-xl mb-10">
-              <p className="text-xs font-medium text-primary mb-2">FAQ</p>
+              <p className="text-xs font-semibold text-primary mb-2">FAQ</p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Common questions
               </h2>
@@ -536,9 +524,9 @@ export default function Landing() {
                 >
                   <summary className="flex items-center justify-between gap-4 cursor-pointer text-sm font-semibold text-foreground">
                     <span>{faq.question}</span>
-                    <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0 transition-transform group-open:rotate-180" />
+                    <ChevronDown className="h-4 w-4 text-primary shrink-0 transition-transform group-open:rotate-180" />
                   </summary>
-                  <p className="text-sm text-muted-foreground leading-relaxed mt-3 pt-3 border-t border-border/70">
+                  <p className="text-sm text-muted-foreground leading-relaxed mt-3 pt-3 border-t border-border">
                     {faq.answer}
                   </p>
                 </details>
@@ -547,32 +535,34 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* Closing CTA */}
-        <section className="bg-muted/30">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-lg">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                Ready to accept direct UPI payments?
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Create a merchant account in under a minute and test your integration right inside the API Playground.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <Button asChild size="lg" className="h-11 px-5 rounded-lg text-sm font-medium gap-2">
-                <Link href="/register">
-                  <span>Get started free</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="h-11 px-5 rounded-lg text-sm font-medium"
-              >
-                <Link href="/login">Sign in</Link>
-              </Button>
+        {/* Closing CTA Band */}
+        <section className="py-16 sm:py-20">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6">
+            <div className="rounded-2xl bg-brand-panel border border-brand-panel-border p-8 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="space-y-2 max-w-lg">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand-panel-foreground">
+                  Ready to accept direct UPI payments?
+                </h2>
+                <p className="text-sm text-brand-panel-muted">
+                  Create a merchant account in under a minute and test your integration inside the API Playground.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <Button asChild size="lg" className="bg-brand-panel-accent text-[#0A0C09] border-brand-panel-accent hover:brightness-110">
+                  <Link href="/register">
+                    <span>Get started free</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="bg-black/20 border-brand-panel-border text-brand-panel-foreground hover:bg-black/35 hover:border-brand-panel-accent/60"
+                >
+                  <Link href="/login">Sign in</Link>
+                </Button>
+              </div>
             </div>
           </div>
         </section>

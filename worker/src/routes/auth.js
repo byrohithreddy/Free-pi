@@ -2,10 +2,10 @@
 // Auth Routes — /api/auth/*
 // ============================================================
 
-import { jsonResponse, parseJsonBody } from '../lib/utils.js';
+import { jsonResponse, parseJsonBody, formatMerchantProfile } from '../lib/utils.js';
 import {
   hashPassword,
-  comparePassword,
+  verifyPassword,
   signToken,
   generateApiKeys,
   hashApiKey,
@@ -31,18 +31,6 @@ export async function handleAuth(request, env, path, method) {
   }
 
   return jsonResponse({ error: 'Not found' }, 404);
-}
-
-function formatMerchantProfile(merchant) {
-  return {
-    id: String(merchant.id),
-    email: merchant.email,
-    businessName: merchant.business_name,
-    upiId: merchant.upi_id,
-    phone: merchant.phone || undefined,
-    apiKeyPublic: merchant.api_key_public,
-    createdAt: merchant.created_at,
-  };
 }
 
 async function handleRegister(request, env) {
@@ -127,7 +115,7 @@ async function handleLogin(request, env) {
     return jsonResponse({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' }, 401);
   }
 
-  const valid = await comparePassword(password, merchant.password_hash);
+  const valid = await verifyPassword(password, merchant.password_hash);
   if (!valid) {
     return jsonResponse({ error: 'Invalid email or password', code: 'INVALID_CREDENTIALS' }, 401);
   }

@@ -1,6 +1,11 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { MerchantProfile, useGetCurrentMerchant, getGetCurrentMerchantQueryKey } from "@workspace/api-client-react";
+import {
+  MerchantProfile,
+  useGetCurrentMerchant,
+  getGetCurrentMerchantQueryKey,
+} from "@workspace/api-client-react";
+import { ApiError } from "@/api-client-react/custom-fetch";
 import { useQueryClient } from "@tanstack/react-query";
 
 interface AuthContextType {
@@ -23,27 +28,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       enabled: !!token,
       queryKey: getGetCurrentMerchantQueryKey(),
       retry: false,
-    }
+    },
   });
 
-  useEffect(() => {
-    if (error) {
-      logout();
-    }
-  }, [error]);
-
-  const login = (newToken: string, newMerchant: MerchantProfile) => {
-    localStorage.setItem("upi_token", newToken);
-    setToken(newToken);
-    queryClient.setQueryData(getGetCurrentMerchantQueryKey(), newMerchant);
-  };
-
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem("upi_token");
     setToken(null);
     queryClient.removeQueries({ queryKey: getGetCurrentMerchantQueryKey() });
     setLocation("/login");
-  };
+  }, [queryClient, setLocation]);
+
+  useEffect(() => {
+    if (error instanceof ApiError && error.status === 401) {
+      logout();
+    }
+  }, [error, logout]);
+
+  const login = useCallback(
+    (newToken: string, newMerchant: MerchantProfile) => {
+      localStorage.setItem("upi_token", newToken);
+      setToken(newToken);
+      queryClient.setQueryData(getGetCurrentMerchantQueryKey(), newMerchant);
+    },
+    [queryClient]
+  );
 
   return (
     <AuthContext.Provider value={{ token, merchant: merchant || null, isLoading, login, logout }}>

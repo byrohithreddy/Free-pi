@@ -2,12 +2,12 @@
 // Merchant Routes — /api/merchant/*
 // ============================================================
 
-import { jsonResponse, parseJsonBody, formatTransaction } from '../lib/utils.js';
+import { jsonResponse, parseJsonBody, formatTransaction, formatMerchantProfile } from '../lib/utils.js';
 import {
   generateApiKeys,
   hashApiKey,
   hashPassword,
-  comparePassword,
+  verifyPassword,
   timingSafeEqual,
 } from '../lib/auth.js';
 import {
@@ -140,7 +140,7 @@ async function handleUpdateProfile(request, env) {
     if (!body.currentPassword || typeof body.currentPassword !== 'string') {
       return jsonResponse({ error: 'Current password required to change password', code: 'CURRENT_PASSWORD_REQUIRED' }, 400);
     }
-    const valid = await comparePassword(body.currentPassword, merchant.password_hash);
+    const valid = await verifyPassword(body.currentPassword, merchant.password_hash);
     if (!valid) {
       return jsonResponse({ error: 'Current password is incorrect', code: 'WRONG_PASSWORD' }, 400);
     }
@@ -151,15 +151,7 @@ async function handleUpdateProfile(request, env) {
   }
 
   if (Object.keys(updates).length === 0) {
-    return jsonResponse({
-      id: String(merchant.id),
-      email: merchant.email,
-      businessName: merchant.business_name,
-      upiId: merchant.upi_id,
-      phone: merchant.phone,
-      apiKeyPublic: merchant.api_key_public,
-      createdAt: merchant.created_at,
-    });
+    return jsonResponse(formatMerchantProfile(merchant));
   }
 
   const updated = await updateMerchant(env.DB, merchant.id, updates);
@@ -169,15 +161,7 @@ async function handleUpdateProfile(request, env) {
     await cacheDelete(env, cacheKeys.apiKeyMerchant(merchant.api_key_secret_hash));
   }
 
-  return jsonResponse({
-    id: String(updated.id),
-    email: updated.email,
-    businessName: updated.business_name,
-    upiId: updated.upi_id,
-    phone: updated.phone,
-    apiKeyPublic: updated.api_key_public,
-    createdAt: updated.created_at,
-  });
+  return jsonResponse(formatMerchantProfile(updated));
 }
 
 // ---------------------------------------------------------------------------

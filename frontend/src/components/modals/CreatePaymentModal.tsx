@@ -36,7 +36,6 @@ const createPaymentSchema = z.object({
     .max(100000, { message: "Amount cannot exceed ₹100,000" }),
   orderId: z.string().min(1, { message: "Order ID is required" }),
   description: z.string().optional(),
-  customerPhone: z.string().optional(),
 });
 
 type CreatePaymentFormValues = z.infer<typeof createPaymentSchema>;
@@ -61,7 +60,6 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
       amount: undefined,
       orderId: generateOrderId(),
       description: "",
-      customerPhone: "",
     },
   });
 
@@ -72,7 +70,6 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
           amount: undefined,
           orderId: generateOrderId(),
           description: "",
-          customerPhone: "",
         });
         setCreatedUrl(null);
         setCopied(false);
@@ -263,20 +260,20 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
                 )}
               />
 
-              <DialogFooter className="pt-3 border-t border-border gap-2">
+              <DialogFooter className="pt-3 border-t border-border grid grid-cols-2 gap-2.5 sm:space-x-0">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => handleOpenChange(false)}
                   disabled={createMutation.isPending}
-                  className="rounded-lg h-9 text-xs font-medium"
+                  className="w-full"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="rounded-lg h-9 text-xs font-medium gap-1.5"
+                  className="w-full"
                 >
                   {createMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>Create link</span>

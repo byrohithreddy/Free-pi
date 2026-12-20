@@ -62,7 +62,7 @@ export default function Register() {
 
   const onSubmit = (data: RegisterFormValues) => {
     registerMutation.mutate(
-      { data: data as any },
+      { data },
       {
         onSuccess: (res) => {
           setApiKeys({ public: res.apiKeyPublic, secret: res.apiKeySecret });
@@ -90,71 +90,50 @@ export default function Register() {
     toast({ title: "Copied", description: `${type} copied to clipboard.` });
   };
 
-  return (
-    <div className="min-h-screen w-full bg-background flex flex-col font-sans">
-      <header className="h-16 px-6 flex items-center justify-between border-b border-border/70">
-        <Link href="/" className="inline-flex items-center gap-2.5 text-foreground">
-          <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
-            <BsQrCode className="h-4 w-4" />
-          </div>
-          <span className="text-[15px] font-bold tracking-tight">Free Pi</span>
-        </Link>
-        {!apiKeys && (
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to home
-          </Link>
-        )}
-      </header>
-
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 py-10">
-        {apiKeys ? (
-          <div className="w-full max-w-lg rounded-xl bg-card border border-border p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="flex items-start gap-3">
-              <div className="h-9 w-9 rounded-lg bg-success/10 text-success border border-success/20 flex items-center justify-center shrink-0 mt-0.5">
-                <CheckCircle2 className="h-5 w-5" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold tracking-tight text-foreground">
-                  Merchant account ready
-                </h1>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Copy and store your API credentials now before opening the dashboard.
-                </p>
-              </div>
+  if (apiKeys) {
+    return (
+      <div className="min-h-screen w-full bg-background flex items-center justify-center p-4 sm:p-6 font-sans">
+        <div className="w-full max-w-lg rounded-2xl bg-card border border-border overflow-hidden">
+          <div className="px-6 py-7 sm:px-8 bg-brand-panel border-b border-brand-panel-border flex items-start gap-4">
+            <div className="h-11 w-11 rounded-xl bg-brand-panel-accent text-[#0A0C09] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="h-5 w-5" />
             </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-brand-panel-foreground">
+                Merchant account ready
+              </h1>
+              <p className="text-sm text-brand-panel-muted mt-1">
+                Copy and store your API credentials before opening the dashboard.
+              </p>
+            </div>
+          </div>
 
-            <Alert className="bg-warning/10 border-warning/25 text-foreground rounded-lg">
+          <div className="p-6 sm:p-8 space-y-5">
+            <Alert className="bg-warning/10 border-warning/30 text-foreground rounded-lg">
               <AlertTriangle className="h-4 w-4 text-warning" />
               <AlertTitle className="text-sm font-semibold">Secret key shown once</AlertTitle>
               <AlertDescription className="text-xs text-muted-foreground mt-0.5">
-                We only store a cryptographic hash of your secret key. If you lose it, you will need to rotate it from API Keys.
+                We only store a SHA-256 hash of your secret key. If you lose it, rotate it from API Keys.
               </AlertDescription>
             </Alert>
 
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">
-                  Public API Key
-                </label>
+                <label className="text-xs font-medium text-muted-foreground">Public API Key</label>
                 <div className="flex gap-2">
                   <Input
                     readOnly
                     value={apiKeys.public}
-                    className="font-mono text-xs bg-muted/50 h-10 rounded-lg select-all"
+                    className="font-mono text-xs bg-background h-10 rounded-lg select-all"
                   />
                   <Button
                     variant="outline"
                     size="icon"
                     onClick={() => copyToClipboard(apiKeys.public, "Public Key")}
-                    className="h-10 w-10 shrink-0 rounded-lg"
                     aria-label="Copy Public Key"
                   >
                     {copiedKey === "Public Key" ? (
-                      <Check className="h-4 w-4 text-success" />
+                      <Check className="h-4 w-4 text-primary" />
                     ) : (
                       <Copy className="h-4 w-4" />
                     )}
@@ -163,24 +142,21 @@ export default function Register() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-destructive">
-                  Secret API Key
-                </label>
+                <label className="text-xs font-medium text-destructive">Secret API Key</label>
                 <div className="flex gap-2">
                   <Input
                     readOnly
                     value={apiKeys.secret}
-                    className="font-mono text-xs bg-muted/50 border-destructive/30 h-10 rounded-lg select-all"
+                    className="font-mono text-xs bg-background border-destructive/40 h-10 rounded-lg select-all"
                   />
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="icon"
                     onClick={() => copyToClipboard(apiKeys.secret, "Secret Key")}
-                    className="h-10 w-10 shrink-0 rounded-lg"
                     aria-label="Copy Secret Key"
                   >
                     {copiedKey === "Secret Key" ? (
-                      <Check className="h-4 w-4 text-success" />
+                      <Check className="h-4 w-4 text-primary" />
                     ) : (
                       <Copy className="h-4 w-4" />
                     )}
@@ -190,7 +166,8 @@ export default function Register() {
             </div>
 
             <Button
-              className="w-full h-10 rounded-lg font-medium text-sm gap-2"
+              size="lg"
+              className="w-full"
               onClick={() => {
                 if (pendingAuth) {
                   login(pendingAuth.token, pendingAuth.merchant);
@@ -202,163 +179,210 @@ export default function Register() {
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
-        ) : (
-          <div className="w-full max-w-md">
-            <div className="mb-6">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Create merchant account
-              </h1>
-              <p className="text-sm text-muted-foreground mt-1.5">
-                Start creating UPI payment links directly to your own VPA.
-              </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen w-full bg-background flex items-center justify-center p-4 sm:p-6 font-sans">
+      <div className="w-full max-w-4xl rounded-2xl border border-border bg-card overflow-hidden grid grid-cols-1 md:grid-cols-12">
+        {/* Left brand panel */}
+        <aside className="hidden md:flex md:col-span-5 bg-brand-panel text-brand-panel-foreground p-8 flex-col justify-between border-r border-brand-panel-border">
+          <Link href="/" className="inline-flex items-center gap-2.5 w-fit">
+            <div className="h-8 w-8 rounded-lg bg-brand-panel-accent text-[#0A0C09] flex items-center justify-center">
+              <BsQrCode className="h-4 w-4" />
             </div>
+            <span className="text-[15px] font-bold tracking-tight">Free Pi</span>
+          </Link>
 
-            <div className="rounded-xl bg-card border border-border p-6 shadow-xs">
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="businessName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-medium text-foreground">
-                          Business name
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Acme Studio"
-                            disabled={registerMutation.isPending}
-                            className="h-10 rounded-lg bg-background text-sm"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs" />
-                      </FormItem>
-                    )}
-                  />
+          <div className="space-y-4">
+            <h2 className="text-2xl font-bold tracking-tight leading-snug">
+              Start accepting direct UPI links in under a minute.
+            </h2>
+            <ul className="space-y-2.5 text-sm text-brand-panel-muted">
+              <li className="flex items-center gap-2">
+                <Check className="h-4 w-4 text-brand-panel-accent shrink-0" />
+                Funds go directly to your own VPA
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="h-4 w-4 text-brand-panel-accent shrink-0" />
+                Instant API key generation on signup
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="h-4 w-4 text-brand-panel-accent shrink-0" />
+                Manual UTR verification control
+              </li>
+            </ul>
+          </div>
 
-                  <FormField
-                    control={form.control}
-                    name="upiId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-medium text-foreground">
-                          Recipient UPI ID
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="merchant@okhdfcbank"
-                            disabled={registerMutation.isPending}
-                            className="h-10 rounded-lg bg-background font-mono text-sm"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs" />
-                      </FormItem>
-                    )}
-                  />
+          <p className="text-xs text-brand-panel-muted">
+            Zero setup cost · Zero commissions.
+          </p>
+        </aside>
 
-                  <FormField
-                    control={form.control}
-                    name="phone"
-                    render={({ field }) => (
-                      <FormItem>
-                        <div className="flex items-center justify-between">
-                          <FormLabel className="text-xs font-medium text-foreground">
-                            Mobile number
-                          </FormLabel>
-                          <span className="text-[11px] text-muted-foreground">
-                            10-digit Indian mobile
-                          </span>
-                        </div>
-                        <FormControl>
-                          <Input
-                            placeholder="9876543210"
-                            type="tel"
-                            maxLength={10}
-                            disabled={registerMutation.isPending}
-                            className="h-10 rounded-lg bg-background font-mono text-sm tabular-nums"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs" />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-medium text-foreground">
-                          Email address
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="you@domain.com"
-                            type="email"
-                            autoComplete="email"
-                            disabled={registerMutation.isPending}
-                            className="h-10 rounded-lg bg-background text-sm"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs" />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-medium text-foreground">
-                          Password
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="At least 8 characters"
-                            type="password"
-                            autoComplete="new-password"
-                            disabled={registerMutation.isPending}
-                            className="h-10 rounded-lg bg-background text-sm"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs" />
-                      </FormItem>
-                    )}
-                  />
-
-                  <Button
-                    type="submit"
-                    className="w-full h-10 rounded-lg font-medium text-sm gap-2 mt-2"
-                    disabled={registerMutation.isPending}
-                  >
-                    {registerMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <span>Create account</span>
-                        <ArrowRight className="h-4 w-4" />
-                      </>
-                    )}
-                  </Button>
-                </form>
-              </Form>
-            </div>
-
-            <p className="text-center text-sm text-muted-foreground mt-6">
-              Already have an account?{" "}
-              <Link href="/login" className="text-primary font-medium hover:underline">
-                Sign in
+        {/* Right form panel */}
+        <main className="md:col-span-7 p-6 sm:p-9">
+          <div className="flex items-center justify-between mb-6">
+            <Link href="/" className="md:hidden inline-flex items-center gap-2 text-foreground">
+              <span className="h-7 w-7 rounded-md bg-primary text-primary-foreground flex items-center justify-center">
+                <BsQrCode className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-sm font-bold tracking-tight">Free Pi</span>
+            </Link>
+            <Button asChild variant="ghost" size="sm" className="ml-auto h-8 px-2.5">
+              <Link href="/">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to home</span>
               </Link>
+            </Button>
+          </div>
+
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Create merchant account
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Set up your UPI ID to begin creating hosted payment links.
             </p>
           </div>
-        )}
-      </main>
+
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="businessName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-medium text-foreground">
+                        Business name
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Acme Studio"
+                          disabled={registerMutation.isPending}
+                          className="h-10 rounded-lg bg-background text-sm"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className="text-xs" />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-medium text-foreground">
+                        Mobile number
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="9876543210"
+                          type="tel"
+                          maxLength={10}
+                          disabled={registerMutation.isPending}
+                          className="h-10 rounded-lg bg-background font-mono text-sm tabular-nums"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage className="text-xs" />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="upiId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium text-foreground">
+                      Recipient UPI ID
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="merchant@okhdfcbank"
+                        disabled={registerMutation.isPending}
+                        className="h-10 rounded-lg bg-background font-mono text-sm"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium text-foreground">
+                      Email address
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="you@domain.com"
+                        type="email"
+                        autoComplete="email"
+                        disabled={registerMutation.isPending}
+                        className="h-10 rounded-lg bg-background text-sm"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium text-foreground">
+                      Password
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="At least 8 characters"
+                        type="password"
+                        autoComplete="new-password"
+                        disabled={registerMutation.isPending}
+                        className="h-10 rounded-lg bg-background text-sm"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                )}
+              />
+
+              <Button type="submit" size="lg" className="w-full mt-2" disabled={registerMutation.isPending}>
+                {registerMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <span>Create account</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
+            </form>
+          </Form>
+
+          <p className="text-center text-sm text-muted-foreground mt-6 pt-5 border-t border-border">
+            Already have an account?{" "}
+            <Link href="/login" className="text-primary font-semibold hover:underline">
+              Sign in
+            </Link>
+          </p>
+        </main>
+      </div>
     </div>
   );
 }

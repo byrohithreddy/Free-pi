@@ -42,3 +42,16 @@ export function formatTransaction(t) {
     updatedAt: t.updated_at,
   };
 }
+
+// Format a raw D1 merchant row to the API response shape
+export function formatMerchantProfile(merchant) {
+  return {
+    id: String(merchant.id),
+    email: merchant.email,
+    businessName: merchant.business_name,
+    upiId: merchant.upi_id,
+    phone: merchant.phone || undefined,
+    apiKeyPublic: merchant.api_key_public,
+    createdAt: merchant.created_at,
+  };
+}

@@ -53,13 +53,6 @@ const d1Adapter = {
   prepare(sql) {
     return createStatement(sql);
   },
-  async batch(statements) {
-    const results = [];
-    for (const stmt of statements) {
-      results.push(await stmt.all());
-    }
-    return results;
-  },
 };
 
 function resolveRequestOrigin(req) {

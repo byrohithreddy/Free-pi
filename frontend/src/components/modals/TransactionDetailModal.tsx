@@ -10,6 +10,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { formatRupees } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,14 +39,6 @@ interface TransactionDetailModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
-
-const formatRupees = (paise: number) => {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 2,
-  }).format(paise / 100);
-};
 
 export function TransactionDetailModal({
   transactionId,
@@ -192,17 +185,17 @@ export function TransactionDetailModal({
         ) : (
           <div className="space-y-5 pt-2">
             {/* Amount block */}
-            <div className="p-4 rounded-lg bg-muted/40 border border-border flex items-baseline justify-between gap-4">
+            <div className="p-4 rounded-xl bg-brand-panel border border-brand-panel-border flex items-baseline justify-between gap-4">
               <div>
-                <span className="text-xs text-muted-foreground block">Order ID</span>
-                <span className="text-sm font-mono font-medium text-foreground">
+                <span className="text-xs text-brand-panel-muted block">Order ID</span>
+                <span className="text-sm font-mono font-medium text-brand-panel-foreground">
                   {transaction.orderId}
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-xs text-muted-foreground block">Amount</span>
-                <span className="text-2xl font-bold text-foreground tabular-nums">
-                  {formatRupees(transaction.amount)}
+                <span className="text-xs text-brand-panel-muted block">Amount</span>
+                <span className="text-2xl font-bold text-brand-panel-foreground tabular-nums">
+                  {formatRupees(transaction.amount, 2)}
                 </span>
               </div>
             </div>
@@ -347,14 +340,14 @@ export function TransactionDetailModal({
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
                   <Button
                     variant="outline"
-                    className="h-9 rounded-lg text-destructive border-destructive/30 hover:bg-destructive/10 text-xs font-medium"
+                    className="w-full text-destructive border-destructive/40 hover:bg-destructive/15 hover:border-destructive/60"
                     onClick={handleReject}
                     disabled={isProcessing}
                   >
                     Reject
                   </Button>
                   <Button
-                    className="h-9 rounded-lg text-xs font-medium gap-1.5"
+                    className="w-full"
                     onClick={handleConfirm}
                     disabled={isProcessing}
                   >

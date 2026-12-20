@@ -118,10 +118,12 @@ export default function ApiKeys() {
 
         {/* Newly rotated key notice */}
         {newKeys && (
-          <Alert className="bg-success/10 border-success/30 text-foreground rounded-xl p-5">
-            <KeyRound className="h-4 w-4 text-success" />
-            <AlertTitle className="text-sm font-semibold">New secret key generated</AlertTitle>
-            <AlertDescription className="mt-1.5 text-xs text-muted-foreground">
+          <Alert className="bg-brand-panel border-brand-panel-border text-brand-panel-foreground rounded-xl p-5">
+            <KeyRound className="h-4 w-4 text-brand-panel-accent" />
+            <AlertTitle className="text-sm font-semibold text-brand-panel-foreground">
+              New secret key generated
+            </AlertTitle>
+            <AlertDescription className="mt-1.5 text-xs text-brand-panel-muted">
               Copy this secret key now. It is hashed for storage and will not be shown again.
               <div className="mt-3 flex flex-col sm:flex-row gap-2">
                 <Input
@@ -289,13 +291,13 @@ export default function ApiKeys() {
           </div>
 
           <div className="p-5 sm:p-6 space-y-4">
-            <pre className="p-4 rounded-lg bg-muted/40 text-foreground font-mono text-xs leading-relaxed overflow-x-auto border border-border">
+            <pre className="p-4 rounded-lg bg-background text-foreground font-mono text-xs leading-relaxed overflow-x-auto border border-border">
               {curlExample}
             </pre>
 
             <div>
               <p className="text-xs font-medium text-muted-foreground mb-2">Example response</p>
-              <pre className="p-4 rounded-lg bg-muted/40 text-foreground font-mono text-xs leading-relaxed overflow-x-auto border border-border">
+              <pre className="p-4 rounded-lg bg-background text-foreground font-mono text-xs leading-relaxed overflow-x-auto border border-border">
                 {responseExample}
               </pre>
             </div>

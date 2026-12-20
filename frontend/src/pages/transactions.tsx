@@ -7,6 +7,7 @@ import {
   ListPaymentsStatus,
 } from "@workspace/api-client-react";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { formatRupees } from "@/lib/utils";
 import { CreatePaymentModal } from "@/components/modals/CreatePaymentModal";
 import { TransactionDetailModal } from "@/components/modals/TransactionDetailModal";
 import { Button } from "@/components/ui/button";
@@ -32,13 +33,12 @@ import {
 } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
 
-const formatRupees = (paise: number) => {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 2,
-  }).format(paise / 100);
-};
+const STATUS_TABS: ReadonlyArray<{ id: ListPaymentsStatus | "ALL"; label: string }> = [
+  { id: "ALL", label: "All" },
+  { id: "PENDING", label: "Pending" },
+  { id: "CONFIRMED", label: "Confirmed" },
+  { id: "REJECTED", label: "Rejected" },
+];
 
 function StatusCell({ status }: { status: string }) {
   if (status === "CONFIRMED") {
@@ -121,23 +121,18 @@ export default function Transactions() {
         {/* Toolbar */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           <div className="inline-flex items-center p-1 rounded-lg bg-muted border border-border overflow-x-auto self-start">
-            {[
-              { id: "ALL", label: "All" },
-              { id: "PENDING", label: "Pending" },
-              { id: "CONFIRMED", label: "Confirmed" },
-              { id: "REJECTED", label: "Rejected" },
-            ].map((tab) => {
+            {STATUS_TABS.map((tab) => {
               const active = status === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => handleStatusChange(tab.id as any)}
+                  onClick={() => handleStatusChange(tab.id)}
                   aria-pressed={active}
                   className={`px-3 h-7 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? "bg-card text-foreground shadow-xs border border-border/80"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-accent text-accent-foreground border border-primary/30 font-semibold"
+                      : "text-muted-foreground border border-transparent hover:text-foreground"
                   }`}
                 >
                   {tab.label}
@@ -261,7 +256,7 @@ export default function Transactions() {
                       </TableCell>
 
                       <TableCell className="text-right font-semibold text-xs text-foreground tabular-nums py-3">
-                        {formatRupees(tx.amount)}
+                        {formatRupees(tx.amount, 2)}
                       </TableCell>
 
                       <TableCell className="text-right py-3">

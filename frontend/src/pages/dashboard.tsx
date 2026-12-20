@@ -6,6 +6,7 @@ import {
   useConfirmPaymentByUtr,
 } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
+import { formatRupees } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -41,15 +42,6 @@ import {
   Pie,
   Cell,
 } from "recharts";
-
-const formatRupees = (paise: number) => {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(paise / 100);
-};
 
 function statusDisplay(status: string) {
   if (status === "CONFIRMED") {
@@ -209,20 +201,18 @@ export default function Dashboard() {
 
         {/* KPI strip */}
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-4">
-            <span className="text-xs font-medium text-muted-foreground">Total collected</span>
+          <div className="rounded-xl bg-brand-panel text-brand-panel-foreground border border-brand-panel-border p-5 flex flex-col justify-between gap-4">
+            <span className="text-xs font-medium text-brand-panel-muted">Total collected</span>
             <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-brand-panel-foreground tabular-nums">
                 {statsLoading ? (
-                  <Skeleton className="h-8 w-28" />
+                  <Skeleton className="h-8 w-28 bg-white/15" />
                 ) : (
                   formatRupees(stats?.totalCollected || 0)
                 )}
               </p>
-              <p className="text-xs text-muted-foreground mt-1 tabular-nums">
-                {typeof stats?.collectionGrowth === "number"
-                  ? `${stats.collectionGrowth > 0 ? "+" : ""}${stats.collectionGrowth.toFixed(1)}% vs previous period`
-                  : "All confirmed payments"}
+              <p className="text-xs text-brand-panel-accent mt-1 font-medium">
+                All confirmed payments
               </p>
             </div>
           </div>
@@ -287,9 +277,10 @@ export default function Dashboard() {
               </div>
               <Button
                 type="submit"
+                variant="secondary"
                 size="sm"
                 disabled={!quickUtr.trim() || confirmByUtrMutation.isPending}
-                className="h-9 px-4 rounded-lg text-xs font-medium shrink-0"
+                className="h-9 px-4 shrink-0"
               >
                 {confirmByUtrMutation.isPending ? "Checking..." : "Confirm"}
               </Button>
@@ -442,7 +433,7 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <Button asChild variant="outline" size="sm" className="w-full h-9 text-xs font-medium">
+            <Button asChild variant="secondary" size="sm" className="w-full h-9">
               <Link href="/analytics" className="inline-flex items-center justify-center gap-1.5">
                 <span>View analytics</span>
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -500,7 +491,7 @@ export default function Dashboard() {
                 </Button>
               </div>
             ) : (
-              transactions.slice(0, 6).map((tx) => {
+              transactions.map((tx) => {
                 const { label, color, Icon } = statusDisplay(tx.status);
                 return (
                   <button

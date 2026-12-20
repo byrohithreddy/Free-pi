@@ -23,8 +23,7 @@ export function timingSafeEqual(a, b) {
 // JWT (HMAC SHA-256)
 // ---------------------------------------------------------------------------
 
-function base64UrlEncode(data) {
-  const str = typeof data === 'string' ? data : new TextDecoder().decode(data);
+function base64UrlEncode(str) {
   return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
@@ -135,10 +134,6 @@ export async function verifyPassword(password, stored) {
     256
   );
   return timingSafeEqual(bytesToHex(new Uint8Array(hashBuffer)), hashHex);
-}
-
-export async function comparePassword(password, hash) {
-  return verifyPassword(password, hash);
 }
 
 // ---------------------------------------------------------------------------
