@@ -23,6 +23,43 @@ export interface RegisterRequest {
   phone?: string;
 }
 
+export type RotationMode = "RANDOM" | "ROUND_ROBIN";
+
+export interface RotationUpiEntry {
+  upiId: string;
+  label?: string;
+}
+
+export interface UpiRotationStat {
+  upiId: string;
+  label: string;
+  isPrimary: boolean;
+  isActive: boolean;
+  totalCount: number;
+  confirmedCount: number;
+  pendingCount: number;
+  rejectedCount: number;
+  confirmedAmount: number;
+  sharePercent: number;
+}
+
+export interface UpiRotationSettings {
+  enabled: boolean;
+  mode: RotationMode;
+  primaryUpiId: string;
+  extraUpiIds: RotationUpiEntry[];
+  maxTotal: number;
+  activeCount: number;
+  totalRoutedTransactions: number;
+  stats: UpiRotationStat[];
+}
+
+export interface UpdateUpiRotationRequest {
+  enabled: boolean;
+  mode: RotationMode;
+  extraUpiIds: RotationUpiEntry[];
+}
+
 export interface MerchantProfile {
   id: string;
   email: string;
@@ -30,6 +67,9 @@ export interface MerchantProfile {
   upiId: string;
   phone?: string;
   apiKeyPublic: string;
+  rotationEnabled?: boolean;
+  rotationMode?: RotationMode;
+  rotationUpiIds?: RotationUpiEntry[];
   createdAt: string;
 }
 
@@ -83,6 +123,7 @@ export interface CreatePaymentResponse {
   description?: string;
   qrCodeDataUrl: string;
   upiIntentUrl: string;
+  receivingUpiId?: string | null;
   status: string;
 }
 
@@ -109,6 +150,7 @@ export interface Transaction {
   customerPhone?: string;
   upiIntentUrl?: string;
   qrCodeDataUrl?: string;
+  receivingUpiId?: string | null;
   status: TransactionStatus;
   merchantNotes?: string;
   utrNumber?: string;
@@ -186,6 +228,7 @@ export interface PublicPaymentDetails {
   status: PublicPaymentDetailsStatus;
   qrCodeDataUrl: string;
   upiIntentUrl: string;
+  receivingUpiId?: string | null;
   utrNumber?: string;
   customerName?: string;
   customerEmail?: string;

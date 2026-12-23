@@ -42,3 +42,7 @@ export function isValidCustomerName(name) {
 export function isValidIdempotencyKey(key) {
   return typeof key === 'string' && IDEMPOTENCY_KEY_REGEX.test(key);
 }
+
+export function isValidRotationMode(mode) {
+  return mode === 'RANDOM' || mode === 'ROUND_ROBIN';
+}

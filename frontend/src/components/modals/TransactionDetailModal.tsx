@@ -50,6 +50,7 @@ export function TransactionDetailModal({
   const [utrNumber, setUtrNumber] = useState("");
   const [notes, setNotes] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
 
   const { data: transaction, isLoading } = useGetPayment(transactionId || "", {
     query: {
@@ -66,6 +67,7 @@ export function TransactionDetailModal({
       setUtrNumber("");
       setNotes("");
       setCopiedLink(false);
+      setCopiedUpi(false);
     }
     onOpenChange(newOpen);
   };
@@ -228,6 +230,34 @@ export function TransactionDetailModal({
                   {transaction.customerEmail || "Not provided"}
                 </span>
               </div>
+              {transaction.receivingUpiId && (
+                <div className="col-span-2 pt-2 border-t border-border/70 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-muted-foreground block mb-0.5">Receiving UPI ID</span>
+                    <span className="font-mono font-medium text-foreground truncate block">
+                      {transaction.receivingUpiId}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 rounded-md shrink-0"
+                    aria-label="Copy receiving UPI ID"
+                    onClick={() => {
+                      navigator.clipboard.writeText(transaction.receivingUpiId || "");
+                      setCopiedUpi(true);
+                      setTimeout(() => setCopiedUpi(false), 2000);
+                    }}
+                  >
+                    {copiedUpi ? (
+                      <Check className="h-3.5 w-3.5 text-success" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                </div>
+              )}
               {transaction.description && (
                 <div className="col-span-2 pt-2 border-t border-border/70">
                   <span className="text-muted-foreground block mb-0.5">Description</span>

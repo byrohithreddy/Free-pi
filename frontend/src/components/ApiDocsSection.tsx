@@ -105,6 +105,7 @@ const RESPONSE_FIELDS = [
   { name: "orderId", meaning: "Your original orderId reference." },
   { name: "qrCodeDataUrl", meaning: "Direct image URL for the scannable UPI QR code." },
   { name: "upiIntentUrl", meaning: "Raw upi://pay?... link for mobile app deep linking." },
+  { name: "receivingUpiId", meaning: "Exact UPI ID selected for this payment (rotates when Dynamic UPI Rotation is enabled)." },
   { name: "status", meaning: "Initial status is always PENDING until you verify the UTR." },
 ];
 
@@ -184,6 +185,16 @@ const ENDPOINT_GROUPS = [
         method: "POST",
         path: "/api/payments/:transactionId/reject",
         summary: "Atomically mark a pending payment REJECTED. Optional body: { notes }.",
+      },
+      {
+        method: "GET",
+        path: "/api/merchant/rotation",
+        summary: "Read Dynamic UPI Rotation settings, active pool (up to 3 UPI IDs), and per-UPI usage stats.",
+      },
+      {
+        method: "PUT",
+        path: "/api/merchant/rotation",
+        summary: "Update rotation toggle, mode (RANDOM|ROUND_ROBIN), and up to 2 backup UPI IDs.",
       },
     ],
   },

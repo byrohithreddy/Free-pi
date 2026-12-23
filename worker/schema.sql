@@ -12,6 +12,10 @@ CREATE TABLE IF NOT EXISTS merchants (
   phone TEXT,
   api_key_public TEXT NOT NULL UNIQUE,
   api_key_secret_hash TEXT NOT NULL UNIQUE,
+  rotation_enabled INTEGER NOT NULL DEFAULT 0,
+  rotation_mode TEXT NOT NULL DEFAULT 'RANDOM',
+  rotation_upi_ids TEXT NOT NULL DEFAULT '[]',
+  rotation_index INTEGER NOT NULL DEFAULT 0,
   total_transactions INTEGER NOT NULL DEFAULT 0,
   total_collected INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -32,6 +36,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   customer_phone TEXT,
   upi_intent_url TEXT NOT NULL,
   qr_code_data_url TEXT NOT NULL,
+  receiving_upi_id TEXT,
   status TEXT NOT NULL DEFAULT 'PENDING',
   transaction_hash TEXT NOT NULL,
   merchant_notes TEXT,
@@ -70,3 +75,6 @@ CREATE INDEX IF NOT EXISTS idx_transactions_utr_number
 CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_merchant_idempotency
   ON transactions(merchant_id, idempotency_key)
   WHERE idempotency_key IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_transactions_merchant_receiving_upi
+  ON transactions(merchant_id, receiving_upi_id);

@@ -4,7 +4,7 @@
 // and atomic pending->final state transitions with cache invalidation.
 // ============================================================
 
-import { jsonResponse, parseJsonBody, formatTransaction } from '../lib/utils.js';
+import { jsonResponse, parseJsonBody, formatTransaction, getActiveUpiPool } from '../lib/utils.js';
 import {
   generateTransactionId,
   generateTransactionHash,
@@ -19,6 +19,7 @@ import {
   listTransactions,
   incrementMerchantTransactions,
   addMerchantCollected,
+  claimNextRotationIndex,
 } from '../lib/db.js';
 import { cacheDelete, cacheKeys } from '../lib/cache.js';
 import {
@@ -73,8 +74,26 @@ function buildCreatePaymentResponse(transaction, env, request) {
     description: transaction.description,
     qrCodeDataUrl: transaction.qr_code_data_url,
     upiIntentUrl: transaction.upi_intent_url,
+    receivingUpiId: transaction.receiving_upi_id || null,
     status: transaction.status,
   };
+}
+
+async function selectReceivingUpiId(merchant, env) {
+  const pool = getActiveUpiPool(merchant);
+  if (pool.length <= 1) {
+    return merchant.upi_id;
+  }
+
+  if (merchant.rotation_mode === 'ROUND_ROBIN') {
+    const nextIndex = await claimNextRotationIndex(env.DB, merchant.id);
+    return pool[nextIndex % pool.length];
+  }
+
+  const rand = new Uint32Array(1);
+  crypto.getRandomValues(rand);
+  const idx = Math.floor((rand[0] / 0x100000000) * pool.length);
+  return pool[idx];
 }
 
 async function invalidateTransactionCaches(env, merchantId, transaction) {
@@ -155,8 +174,10 @@ async function handleCreatePayment(request, env) {
       merchant.id, amount, cleanOrderId, transactionId, timestamp, transactionSecret
     );
 
+    const receivingUpiId = await selectReceivingUpiId(merchant, env);
+
     const upiUrls = generateUPIIntentURLs(
-      merchant.upi_id, merchant.business_name, amount, cleanOrderId, transactionId
+      receivingUpiId, merchant.business_name, amount, cleanOrderId, transactionId
     );
     const upiIntentUrl = upiUrls.generic;
     const qrCodeDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiIntentUrl)}`;
@@ -170,6 +191,7 @@ async function handleCreatePayment(request, env) {
       description: cleanDescription,
       upiIntentUrl,
       qrCodeDataUrl,
+      receivingUpiId,
       status: 'PENDING',
       transactionHash,
       idempotencyKey,

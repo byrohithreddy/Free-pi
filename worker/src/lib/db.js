@@ -55,12 +55,27 @@ export async function updateMerchant(db, id, updates) {
   if (updates.passwordHash !== undefined) { sets.push('password_hash = ?'); values.push(updates.passwordHash); }
   if (updates.apiKeyPublic !== undefined) { sets.push('api_key_public = ?'); values.push(updates.apiKeyPublic); }
   if (updates.apiKeySecretHash !== undefined) { sets.push('api_key_secret_hash = ?'); values.push(updates.apiKeySecretHash); }
+  if (updates.rotationEnabled !== undefined) { sets.push('rotation_enabled = ?'); values.push(updates.rotationEnabled ? 1 : 0); }
+  if (updates.rotationMode !== undefined) { sets.push('rotation_mode = ?'); values.push(updates.rotationMode); }
+  if (updates.rotationUpiIds !== undefined) { sets.push('rotation_upi_ids = ?'); values.push(updates.rotationUpiIds); }
+  if (updates.rotationIndex !== undefined) { sets.push('rotation_index = ?'); values.push(updates.rotationIndex); }
 
   sets.push("updated_at = datetime('now')");
   values.push(id);
 
   const sql = `UPDATE merchants SET ${sets.join(', ')} WHERE id = ? RETURNING *`;
   return db.prepare(sql).bind(...values).first();
+}
+
+export async function claimNextRotationIndex(db, id) {
+  const row = await db.prepare(`
+    UPDATE merchants
+    SET rotation_index = rotation_index + 1, updated_at = datetime('now')
+    WHERE id = ?
+    RETURNING rotation_index
+  `).bind(id).first();
+  if (!row || typeof row.rotation_index !== 'number') return 0;
+  return Math.max(0, row.rotation_index - 1);
 }
 
 export async function incrementMerchantTransactions(db, id) {
@@ -92,8 +107,8 @@ export async function createTransaction(db, data) {
     INSERT INTO transactions (
       transaction_id, merchant_id, amount, currency, order_id, description,
       customer_name, customer_email, upi_intent_url,
-      qr_code_data_url, status, transaction_hash, idempotency_key
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      qr_code_data_url, receiving_upi_id, status, transaction_hash, idempotency_key
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING *
   `).bind(
     data.transactionId,
@@ -106,6 +121,7 @@ export async function createTransaction(db, data) {
     data.customerEmail || null,
     data.upiIntentUrl,
     data.qrCodeDataUrl,
+    data.receivingUpiId || null,
     data.status || 'PENDING',
     data.transactionHash,
     data.idempotencyKey || null,
@@ -162,8 +178,8 @@ export async function listTransactions(db, merchantId, { status, search, page = 
 
   if (search) {
     const searchPattern = `%${search}%`;
-    whereClauses.push('(transaction_id LIKE ? OR customer_name LIKE ? OR customer_email LIKE ? OR order_id LIKE ? OR utr_number LIKE ?)');
-    params.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
+    whereClauses.push('(transaction_id LIKE ? OR customer_name LIKE ? OR customer_email LIKE ? OR order_id LIKE ? OR utr_number LIKE ? OR receiving_upi_id LIKE ?)');
+    params.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
   }
 
   const whereStr = whereClauses.join(' AND ');
@@ -226,6 +242,31 @@ export async function getMerchantStats(db, merchantId) {
     totalTransactions: summary?.total_transactions || 0,
     recentTransactions: recentTxns?.results || [],
   };
+}
+
+export async function getUpiRotationStats(db, merchantId) {
+  const result = await db.prepare(`
+    SELECT
+      receiving_upi_id,
+      COUNT(*) as total_count,
+      COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) as confirmed_count,
+      COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0) as pending_count,
+      COALESCE(SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END), 0) as rejected_count,
+      COALESCE(SUM(CASE WHEN status = 'CONFIRMED' THEN amount ELSE 0 END), 0) as confirmed_amount
+    FROM transactions
+    WHERE merchant_id = ? AND receiving_upi_id IS NOT NULL AND receiving_upi_id != ''
+    GROUP BY receiving_upi_id
+    ORDER BY total_count DESC
+  `).bind(merchantId).all();
+
+  return (result?.results || []).map((row) => ({
+    upiId: row.receiving_upi_id,
+    totalCount: Number(row.total_count) || 0,
+    confirmedCount: Number(row.confirmed_count) || 0,
+    pendingCount: Number(row.pending_count) || 0,
+    rejectedCount: Number(row.rejected_count) || 0,
+    confirmedAmount: Number(row.confirmed_amount) || 0,
+  }));
 }
 
 export async function getSystemGrowthStats(db) {

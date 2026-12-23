@@ -191,6 +191,7 @@ async function handleGetPublicPayment(request, env, transactionId) {
     status: transaction.status,
     qrCodeDataUrl: transaction.qr_code_data_url,
     upiIntentUrl: transaction.upi_intent_url,
+    receivingUpiId: transaction.receiving_upi_id || merchant?.upi_id || null,
     utrNumber: transaction.utr_number,
     customerName: transaction.customer_name,
     customerEmail: transaction.customer_email,

@@ -12,6 +12,7 @@ import {
   Sun,
   LayoutDashboard,
   RefreshCw,
+  Repeat,
 } from "lucide-react";
 import { BsQrCode } from "react-icons/bs";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,11 @@ const ROADMAP_ITEMS = [
     description: "Test live payment creation with your secret key and inspect cURL and JSON responses.",
   },
   {
+    title: "Dynamic UPI rotation (optional)",
+    note: "Available",
+    description: "Rotate payment intent URLs and QR codes across up to 3 UPI IDs using Random or Round-robin mode.",
+  },
+  {
     title: "Automated bank statement matching",
     note: "Planned",
     description: "Optional helpers to assist merchants reconciling submitted UTR numbers faster.",
@@ -66,6 +72,11 @@ const FAQS = [
     question: "Does Free Pi hold my money or charge transaction fees?",
     answer:
       "No. Every payment link encodes your own UPI ID (VPA), so funds move directly between your customer's bank account and yours with zero platform commission.",
+  },
+  {
+    question: "Is Dynamic UPI Rotation required?",
+    answer:
+      "No. It is completely optional and stays off by default. If you choose to enable it, you can add up to 2 backup UPI IDs (3 total including your primary handle) and pick Random or Round-robin selection to reduce single-VPA payment failures.",
   },
   {
     question: "Are payments automatically verified by a bank?",
@@ -354,6 +365,54 @@ export default function Landing() {
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   You stay in full control of settlement verification. No third-party custody and no hidden fees.
                 </p>
+              </div>
+
+              <div className="md:col-span-12 rounded-xl bg-card border border-border p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                <div className="lg:col-span-7 space-y-3">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="font-semibold text-primary">Optional feature</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Up to 3 UPI IDs</span>
+                  </div>
+                  <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                    Dynamic UPI rotation lowers failed payment risk
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
+                    Route checkout intent URLs and QR codes across your primary UPI ID and up to 2 backup handles. Pick Random or Round-robin mode from a dedicated console page, track volume share per UPI ID, and see the exact receiving VPA on every transaction for clean reconciliation.
+                  </p>
+                  <div className="pt-1">
+                    <Button asChild variant="outline" size="sm">
+                      <Link href="/register">
+                        <Repeat className="h-3.5 w-3.5 text-primary" />
+                        <span>Configure in merchant console</span>
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 divide-y divide-border rounded-lg border border-border bg-background overflow-hidden">
+                  <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-mono font-medium text-foreground truncate">store@okhdfcbank</p>
+                      <p className="text-[11px] text-muted-foreground">Slot 1 · Primary UPI</p>
+                    </div>
+                    <span className="font-mono text-primary font-medium shrink-0">Active</span>
+                  </div>
+                  <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-mono font-medium text-foreground truncate">store.backup@okicici</p>
+                      <p className="text-[11px] text-muted-foreground">Slot 2 · Backup UPI</p>
+                    </div>
+                    <span className="font-mono text-primary font-medium shrink-0">Active</span>
+                  </div>
+                  <div className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-mono font-medium text-foreground truncate">store.pay@ybl</p>
+                      <p className="text-[11px] text-muted-foreground">Slot 3 · Backup UPI</p>
+                    </div>
+                    <span className="font-mono text-primary font-medium shrink-0">Active</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

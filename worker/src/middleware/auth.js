@@ -57,6 +57,9 @@ export async function apiKeyOrJwtAuth(request, env) {
           business_name: merchant.business_name,
           upi_id: merchant.upi_id,
           api_key_secret_hash: merchant.api_key_secret_hash,
+          rotation_enabled: merchant.rotation_enabled,
+          rotation_mode: merchant.rotation_mode,
+          rotation_upi_ids: merchant.rotation_upi_ids,
         };
         await cacheSet(env, cacheKey, cachedMerchant, 30);
         merchant = cachedMerchant;

@@ -18,6 +18,7 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/Landing";
 import Donate from "@/pages/Donate";
 import ApiPlayground from "@/pages/playground";
+import UpiRotation from "@/pages/upi-rotation";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,6 +65,7 @@ const TransactionsRoute = () => <ProtectedRoute component={Transactions} />;
 const AnalyticsRoute = () => <ProtectedRoute component={Analytics} />;
 const SettingsRoute = () => <ProtectedRoute component={Settings} />;
 const ApiKeysRoute = () => <ProtectedRoute component={ApiKeys} />;
+const UpiRotationRoute = () => <ProtectedRoute component={UpiRotation} />;
 
 function Router() {
   return (
@@ -75,6 +77,7 @@ function Router() {
       <Route path="/dashboard" component={DashboardRoute} />
       <Route path="/transactions" component={TransactionsRoute} />
       <Route path="/analytics" component={AnalyticsRoute} />
+      <Route path="/upi-rotation" component={UpiRotationRoute} />
       <Route path="/settings" component={SettingsRoute} />
       <Route path="/api-keys" component={ApiKeysRoute} />
 

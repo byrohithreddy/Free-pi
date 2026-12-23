@@ -29,6 +29,19 @@ const schemaSql = fs.readFileSync(
 );
 sqliteDb.exec(schemaSql);
 
+function ensureColumn(table, column, definition) {
+  const cols = sqliteDb.prepare(`PRAGMA table_info(${table})`).all();
+  if (!cols.some((c) => c.name === column)) {
+    sqliteDb.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+ensureColumn("merchants", "rotation_enabled", "INTEGER NOT NULL DEFAULT 0");
+ensureColumn("merchants", "rotation_mode", "TEXT NOT NULL DEFAULT 'RANDOM'");
+ensureColumn("merchants", "rotation_upi_ids", "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn("merchants", "rotation_index", "INTEGER NOT NULL DEFAULT 0");
+ensureColumn("transactions", "receiving_upi_id", "TEXT");
+
 function createStatement(sql, boundArgs = []) {
   return {
     bind(...args) {

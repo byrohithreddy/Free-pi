@@ -144,8 +144,8 @@ export default function Transactions() {
           <div className="relative w-full md:w-72">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
-              aria-label="Search payments by order ID, customer, or UTR"
-              placeholder="Search order ID, customer, UTR..."
+              aria-label="Search payments by order ID, customer, UTR, or receiving UPI ID"
+              placeholder="Search order, customer, UTR, UPI..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -182,6 +182,9 @@ export default function Transactions() {
                     Customer
                   </TableHead>
                   <TableHead className="text-[11px] font-medium text-muted-foreground h-10">
+                    Receiving UPI
+                  </TableHead>
+                  <TableHead className="text-[11px] font-medium text-muted-foreground h-10">
                     UTR
                   </TableHead>
                   <TableHead className="text-[11px] font-medium text-muted-foreground h-10">
@@ -200,6 +203,7 @@ export default function Transactions() {
                       <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-28" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-28" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                       <TableCell><Skeleton className="h-4 w-16 ml-auto" /></TableCell>
@@ -208,7 +212,7 @@ export default function Transactions() {
                   ))
                 ) : data?.transactions.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-64 text-center">
+                    <TableCell colSpan={8} className="h-64 text-center">
                       <p className="text-sm font-medium text-foreground">No transactions found</p>
                       <p className="text-xs text-muted-foreground mt-1">
                         Try clearing your search query or switching the status filter.
@@ -243,6 +247,12 @@ export default function Transactions() {
                             </p>
                           )}
                         </div>
+                      </TableCell>
+
+                      <TableCell className="font-mono text-xs text-muted-foreground py-3 max-w-[180px] truncate">
+                        {tx.receivingUpiId || (
+                          <span className="text-muted-foreground/50">—</span>
+                        )}
                       </TableCell>
 
                       <TableCell className="font-mono text-xs text-foreground py-3 tabular-nums">

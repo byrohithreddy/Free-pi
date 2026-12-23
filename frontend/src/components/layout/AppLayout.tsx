@@ -16,6 +16,7 @@ import {
   Copy,
   Check,
   FlaskConical,
+  Repeat,
 } from "lucide-react";
 import { BsQrCode } from "react-icons/bs";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/dashboard": "Overview",
   "/transactions": "Transactions",
   "/analytics": "Analytics",
+  "/upi-rotation": "UPI Rotation",
   "/api-keys": "API Keys",
   "/playground": "API Playground",
   "/settings": "Settings",
@@ -114,6 +116,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { label: "Transactions", href: "/transactions", icon: Receipt },
     { label: "Analytics", href: "/analytics", icon: TrendingUp },
+    { label: "UPI Rotation", href: "/upi-rotation", icon: Repeat },
   ];
 
   const devItems = [

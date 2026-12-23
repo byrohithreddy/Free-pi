@@ -19,6 +19,56 @@ export async function parseJsonBody(request) {
   }
 }
 
+// Parse stored JSON array of up to 2 extra rotation UPI IDs safely
+export function parseRotationUpiIds(raw) {
+  if (!raw) return [];
+  let parsed = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  const result = [];
+  for (const item of parsed) {
+    if (result.length >= 2) break;
+    if (typeof item === 'string' && item.trim()) {
+      result.push({ upiId: item.trim(), label: '' });
+    } else if (item && typeof item === 'object' && typeof item.upiId === 'string' && item.upiId.trim()) {
+      result.push({
+        upiId: item.upiId.trim(),
+        label: typeof item.label === 'string' ? item.label.trim().slice(0, 40) : '',
+      });
+    }
+  }
+  return result;
+}
+
+// Build deduplicated active UPI pool: [primary, ...extra] (max 3 total)
+export function getActiveUpiPool(merchant) {
+  const seen = new Set();
+  const pool = [];
+  const pushUnique = (upiId) => {
+    const clean = typeof upiId === 'string' ? upiId.trim() : '';
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    pool.push(clean);
+  };
+
+  pushUnique(merchant?.upi_id);
+  if (merchant?.rotation_enabled) {
+    for (const entry of parseRotationUpiIds(merchant.rotation_upi_ids)) {
+      if (pool.length >= 3) break;
+      pushUnique(entry.upiId);
+    }
+  }
+  return pool;
+}
+
 // Format a raw D1 transaction row to the API response shape
 export function formatTransaction(t) {
   return {
@@ -34,6 +84,7 @@ export function formatTransaction(t) {
     customerPhone: t.customer_phone || null,
     upiIntentUrl: t.upi_intent_url,
     qrCodeDataUrl: t.qr_code_data_url,
+    receivingUpiId: t.receiving_upi_id || null,
     status: t.status,
     merchantNotes: t.merchant_notes || null,
     utrNumber: t.utr_number || null,
@@ -52,6 +103,9 @@ export function formatMerchantProfile(merchant) {
     upiId: merchant.upi_id,
     phone: merchant.phone || undefined,
     apiKeyPublic: merchant.api_key_public,
+    rotationEnabled: Boolean(merchant.rotation_enabled),
+    rotationMode: merchant.rotation_mode === 'ROUND_ROBIN' ? 'ROUND_ROBIN' : 'RANDOM',
+    rotationUpiIds: parseRotationUpiIds(merchant.rotation_upi_ids),
     createdAt: merchant.created_at,
   };
 }
