@@ -69,6 +69,20 @@ export function getActiveUpiPool(merchant) {
   return pool;
 }
 
+// Extract the payee VPA (pa=) from a stored upi://pay?... intent URL for legacy rows
+export function extractUpiIdFromIntent(intentUrl) {
+  if (typeof intentUrl !== 'string' || !intentUrl) return null;
+  try {
+    const queryIdx = intentUrl.indexOf('?');
+    if (queryIdx === -1) return null;
+    const params = new URLSearchParams(intentUrl.slice(queryIdx + 1));
+    const pa = params.get('pa')?.trim();
+    return pa || null;
+  } catch {
+    return null;
+  }
+}
+
 // Format a raw D1 transaction row to the API response shape
 export function formatTransaction(t) {
   return {
@@ -84,7 +98,7 @@ export function formatTransaction(t) {
     customerPhone: t.customer_phone || null,
     upiIntentUrl: t.upi_intent_url,
     qrCodeDataUrl: t.qr_code_data_url,
-    receivingUpiId: t.receiving_upi_id || null,
+    receivingUpiId: t.receiving_upi_id || extractUpiIdFromIntent(t.upi_intent_url) || null,
     status: t.status,
     merchantNotes: t.merchant_notes || null,
     utrNumber: t.utr_number || null,

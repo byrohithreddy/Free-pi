@@ -66,7 +66,7 @@ Free Pi uses a unified Cloudflare Worker deployment (`wrangler.toml` at the proj
 - **API routes (`/api/*`)** run inside the same Worker on the **same origin**, eliminating cross-origin CORS complexity and removing the need for a separate `VITE_API_URL` configuration.
 
 ### 2. Local Development Runtime (`server.js`)
-For local preview and development, `server.js` runs an Express server on port `3000` that mounts Vite dev middleware alongside the exact same `worker/src/index.js` handler backed by Node.js 22's built-in in-memory `node:sqlite` wrapped in a D1-compatible adapter (including `batch()`). Data resets on restart locally; Cloudflare D1 persists data in production.
+For local preview and development, `server.js` runs an Express server on port `3000` that mounts Vite dev middleware alongside the exact same `worker/src/index.js` handler backed by Node.js 22's built-in in-memory `node:sqlite` wrapped in a D1-compatible adapter (with idempotent startup column checks). Data resets on restart locally; Cloudflare D1 persists data in production.
 
 ### 3. Modular Worker Layer (`worker/src/`)
 Dedicated modules keep the backend clean and easy to extend:
@@ -125,6 +125,13 @@ npx wrangler secret put ADMIN_GROWTH_PASSWORD
 npm run cf:deploy
 ```
 
+### Upgrading an Existing D1 Database (Dynamic UPI Rotation)
+If your remote `upi-payments` D1 database already existed before Dynamic UPI Rotation was added, run these statements once (`CREATE TABLE IF NOT EXISTS` in `npm run db:init` will not alter existing tables):
+```bash
+npx wrangler d1 execute upi-payments --remote --command="ALTER TABLE merchants ADD COLUMN rotation_enabled INTEGER NOT NULL DEFAULT 0; ALTER TABLE merchants ADD COLUMN rotation_mode TEXT NOT NULL DEFAULT 'RANDOM'; ALTER TABLE merchants ADD COLUMN rotation_upi_ids TEXT NOT NULL DEFAULT '[]'; ALTER TABLE merchants ADD COLUMN rotation_index INTEGER NOT NULL DEFAULT 0; ALTER TABLE transactions ADD COLUMN receiving_upi_id TEXT; CREATE INDEX IF NOT EXISTS idx_transactions_merchant_receiving_upi ON transactions(merchant_id, receiving_upi_id);"
+```
+*(Fresh D1 databases initialized via `npm run db:init` already include these columns and index.)*
+
 ---
 
 ## 🔐 Security & Authentication Architecture
@@ -151,6 +158,7 @@ Free Pi implements practical authentication, validation, and operational safegua
 | Dashboard payment listing and details | JWT |
 | Confirm or reject a payment | JWT |
 | Merchant statistics and profile updates | JWT |
+| Dynamic UPI rotation settings and usage stats | JWT |
 | API credential regeneration | JWT |
 | System growth analytics (`/Admingrowth`) | HTTP Basic Auth (env secrets required) |
 | Create a payment request | JWT or `X-API-Key` |
@@ -217,21 +225,32 @@ Free Pi implements practical authentication, validation, and operational safegua
 - Optional toggle to stay on the page and inspect the live masked `cURL` snippet, HTTP status, response latency (`ms`), `X-Request-Id`, and formatted JSON response.
 - Entered secret keys stay strictly in React component memory and are never written to browser storage.
 
-### 3. Transaction Management (`/transactions`)
+### 3. Dynamic UPI Rotation (`/upi-rotation`) *(Optional)*
+- Disabled by default so single-VPA merchants stay unchanged; opt in anytime from the sidebar.
+- Rotate payment intent URLs and QR codes across your primary UPI ID plus up to **2 backup UPI IDs** (**3 total**, with optional labels).
+- Choose between **Random** (`crypto.getRandomValues`) and **Round-robin** (atomic persistent database cursor across Worker isolates).
+- Tracks per-UPI payment counts, confirmed/pending counts, traffic share percentage, and confirmed rupee totals.
+- Validation prevents duplicate handles (case-insensitive against primary and sibling slots) and invalid UPI formats; updating rotation immediately clears the cached API-key merchant entry.
+
+### 4. Transaction Management (`/transactions`)
 - Bounded paginated listings (`limit` up to `500`).
-- Search across transaction ID, order ID, customer name, email, and UTR fields.
+- **Receiving UPI** column displays the exact UPI ID used for each transaction (with a copy button in the transaction detail dialog and automatic `pa=` extraction fallback from `upi_intent_url` for legacy rows).
+- Search across transaction ID, order ID, customer name, email, receiving UPI ID, and UTR fields.
 - Status filtering (`PENDING`, `CONFIRMED`, `REJECTED`) with atomic confirm/reject actions.
 
-### 4. Hosted UPI Payment Experience (`/pay/:transactionId`)
+### 5. Interactive API Documentation (`/#api`, `/api-keys`)
+- Step-by-step integration guide embedded on both the **Landing page** and **API Keys** page covering `pk_live_` vs. `sk_live_` keys, copyable cURL/Node.js/Python/PHP snippets, rupees-to-paise conversions, full endpoint reference, error codes, rate limits, and security practices.
+
+### 6. Hosted UPI Payment Experience (`/pay/:transactionId`)
 - Hosted checkout page per transaction with UPI intent links and QR-code rendering.
 - Customer detail collection and UTR reference submission (guarded against late updates on finalized transactions).
 - Adaptive polling (`6s` while pending, paused when tab is hidden, stops once confirmed or rejected).
 
-### 5. Analytics & Admin Views (`/analytics`, `/Admingrowth`)
+### 7. Analytics & Admin Views (`/analytics`, `/Admingrowth`)
 - Merchant analytics with 7/15/30-day charts and status breakdown.
 - Protected system-wide growth view requiring `ADMIN_GROWTH_USERNAME` and `ADMIN_GROWTH_PASSWORD` environment secrets.
 
-### 6. Built for ~1,500+ Active Traffic
+### 8. Built for ~1,500+ Active Traffic
 - Indexed O(1) SHA-256 API-key authentication (no full-table scan or PBKDF2 loop per API call).
 - Short-TTL L1 in-memory cache (plus optional Cloudflare KV) for checkout reads (`3s`), order status (`3s`), merchant stats (`5s`), and API-key lookups (`30s`) with instant write invalidation.
 - Tiered rate limiting (`25/min` auth, `30/min` public writes, `120/min` API writes, `180/min` general) with `Retry-After` headers and optional native Cloudflare `RATE_LIMITER` binding.
@@ -272,6 +291,10 @@ Free Pi uses Cloudflare D1 (SQLite-compatible). Schema lives in `worker/schema.s
 | `phone` | Optional contact number |
 | `api_key_public` | Unique public API key (`pk_live_...`) |
 | `api_key_secret_hash` | Unique indexed SHA-256 digest of the secret API key |
+| `rotation_enabled` | Optional Dynamic UPI Rotation toggle (`0` off by default, `1` active) |
+| `rotation_mode` | Rotation strategy: `RANDOM` (default) or `ROUND_ROBIN` |
+| `rotation_upi_ids` | JSON array of up to 2 backup `{ upiId, label }` entries (default `'[]'`) |
+| `rotation_index` | Atomic integer cursor used by `ROUND_ROBIN` selection |
 | `total_transactions` | Stored transaction counter |
 | `total_collected` | Stored confirmed collection counter (paise) |
 | `created_at`, `updated_at` | Record timestamps |
@@ -288,6 +311,7 @@ Free Pi uses Cloudflare D1 (SQLite-compatible). Schema lives in `worker/schema.s
 | `customer_name`, `customer_email`, `customer_phone` | Customer details where supplied |
 | `upi_intent_url` | Generated UPI payment instruction |
 | `qr_code_data_url` | QR-code URL used by the checkout page |
+| `receiving_upi_id` | Snapshot of the UPI ID selected for this payment (falls back to `pa=` in `upi_intent_url` for legacy rows) |
 | `status` | `PENDING`, `CONFIRMED`, or `REJECTED` |
 | `transaction_hash` | HMAC-SHA256 integrity hash |
 | `merchant_notes` | Optional merchant review notes |
@@ -305,6 +329,7 @@ Free Pi uses Cloudflare D1 (SQLite-compatible). Schema lives in `worker/schema.s
 - `idx_transactions_order_id`
 - `idx_transactions_utr_number`
 - `idx_transactions_merchant_idempotency` (unique partial index where `idempotency_key IS NOT NULL`)
+- `idx_transactions_merchant_receiving_upi` (per-UPI usage aggregation and search)
 
 ---
 
@@ -338,8 +363,8 @@ All API endpoints use JSON request and response bodies. Protected routes require
 | POST | `/api/auth/register` | Public | Register a merchant |
 | POST | `/api/auth/login` | Public | Authenticate a merchant |
 | GET | `/api/auth/me` | JWT | Get current merchant profile |
-| POST | `/api/payments` | JWT / API key | Create a payment request (supports `Idempotency-Key`) |
-| GET | `/api/payments` | JWT | List transactions (bounded pagination, `limit` max `500`) |
+| POST | `/api/payments` | JWT / API key | Create a payment request (supports `Idempotency-Key`; returns selected `receivingUpiId`) |
+| GET | `/api/payments` | JWT | List transactions (bounded pagination, `limit` max `500`, searchable by `receivingUpiId`) |
 | GET | `/api/payments/:transactionId` | JWT | Get transaction details |
 | POST | `/api/payments/:transactionId/confirm` | JWT | Atomically confirm a pending transaction |
 | POST | `/api/payments/:transactionId/reject` | JWT | Atomically reject a pending transaction |
@@ -347,6 +372,8 @@ All API endpoints use JSON request and response bodies. Protected routes require
 | GET | `/api/merchant/stats` | JWT | Get merchant dashboard statistics (cached `5s`) |
 | GET | `/api/merchant/admin-growth` | Basic Auth | System-wide growth analytics (env secrets required) |
 | PUT | `/api/merchant/profile` | JWT | Update merchant profile / password |
+| GET | `/api/merchant/rotation` | JWT | Read Dynamic UPI Rotation settings, active pool, and per-UPI usage stats |
+| PUT | `/api/merchant/rotation` | JWT | Update rotation toggle, mode (`RANDOM` \| `ROUND_ROBIN`), and up to 2 backup UPI IDs |
 | POST | `/api/merchant/api-keys/regenerate` | JWT | Rotate API credentials and revoke cached key |
 | GET | `/api/public/payment/:transactionId` | Public | Get hosted payment page data (cached `3s`) |
 | POST | `/api/public/payment/:transactionId/customer` | Public | Save customer details (pending only) |
@@ -401,18 +428,20 @@ Free-pi/
 │   ├── src/
 │   │   ├── api-client-react/
 │   │   │   ├── generated/          # Typed API schemas and React Query hooks
-│   │   │   └── custom-fetch.ts     # Shared fetch wrapper
+│   │   │   ├── custom-fetch.ts     # Shared fetch wrapper
+│   │   │   └── rotation.ts         # UPI Rotation React Query hooks
 │   │   ├── components/
 │   │   │   ├── layout/             # AppLayout & sidebar navigation
 │   │   │   ├── modals/             # Payment creation & transaction detail modals
-│   │   │   └── ui/                 # Active Radix/Tailwind UI primitives
+│   │   │   ├── ui/                 # Active Radix/Tailwind UI primitives
+│   │   │   └── ApiDocsSection.tsx  # Interactive API documentation component
 │   │   ├── hooks/                  # Shared React hooks
 │   │   ├── lib/
 │   │   │   ├── auth.tsx            # Merchant authentication context
-│   │   │   └── utils.ts            # Classname helpers
+│   │   │   └── utils.ts            # Classname & currency helpers
 │   │   ├── pages/                  # Landing, dashboard, transactions, analytics,
-│   │   │                           # api-keys, playground, settings, login,
-│   │   │                           # register, pay, donate, Admingrowth
+│   │   │                           # upi-rotation, api-keys, playground, settings,
+│   │   │                           # login, register, pay, donate, Admingrowth
 │   │   ├── App.tsx                 # Routes and providers
 │   │   ├── index.css               # Theme tokens & Tailwind styles
 │   │   └── main.tsx                # Frontend entry point
@@ -434,7 +463,7 @@ Free-pi/
 │   │   ├── routes/
 │   │   │   ├── auth.js             # Registration, login, current merchant
 │   │   │   ├── payments.js         # Payment lifecycle & idempotency
-│   │   │   ├── merchant.js         # Profile, stats, key rotation, admin growth
+│   │   │   ├── merchant.js         # Profile, stats, UPI rotation, key rotation, admin growth
 │   │   │   ├── public.js           # Hosted payment page & customer/UTR routes
 │   │   │   └── statusChecker.js    # Public order-status lookup
 │   │   └── index.js                # Unified Worker entry point (API + Assets)

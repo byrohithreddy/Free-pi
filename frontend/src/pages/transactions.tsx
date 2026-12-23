@@ -249,7 +249,10 @@ export default function Transactions() {
                         </div>
                       </TableCell>
 
-                      <TableCell className="font-mono text-xs text-muted-foreground py-3 max-w-[180px] truncate">
+                      <TableCell
+                        className="font-mono text-xs text-foreground py-3 max-w-[200px] truncate"
+                        title={tx.receivingUpiId || undefined}
+                      >
                         {tx.receivingUpiId || (
                           <span className="text-muted-foreground/50">—</span>
                         )}
