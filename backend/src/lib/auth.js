@@ -173,32 +173,3 @@ export async function generateTransactionHash(merchantId, amount, orderId, trans
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(data));
   return bytesToHex(new Uint8Array(signature));
 }
-
-// ---------------------------------------------------------------------------
-// UPI Intent URLs
-// ---------------------------------------------------------------------------
-
-export function generateUPIIntentURLs(vpa, payeeName, amountPaise, orderId, txnRef) {
-  const amountStr = (amountPaise / 100).toFixed(2);
-  const encodePa = (v) => encodeURIComponent(v).replace(/%40/g, '@');
-  const cleanName = payeeName.replace(/[^a-zA-Z0-9]/g, '');
-  const cleanOrderId = orderId.replace(/[^a-zA-Z0-9\-]/g, '').slice(0, 31);
-  const tn = `Payment for Order ${cleanOrderId}`.slice(0, 50);
-  const cleanTxnRef = txnRef.replace(/[^a-zA-Z0-9]/g, '');
-
-  const params = [
-    `pa=${encodePa(vpa)}`,
-    `pn=${cleanName}`,
-    `am=${amountStr}`,
-    `cu=INR`,
-    `tn=${encodeURIComponent(tn)}`,
-    `tr=${cleanTxnRef}`,
-    `mc=0000`,
-    `mode=00`,
-    `purpose=00`,
-  ].join('&');
-
-  return {
-    generic: `upi://pay?${params}`,
-  };
-}

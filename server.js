@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import express from "express";
-import worker from "./worker/src/index.js";
+import worker from "./backend/src/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -24,7 +24,7 @@ const TRANSACTION_SECRET = process.env.TRANSACTION_SECRET || JWT_SECRET;
 // ---------------------------------------------------------------------------
 const sqliteDb = new DatabaseSync(":memory:");
 const schemaSql = fs.readFileSync(
-  path.resolve(__dirname, "worker/schema.sql"),
+  path.resolve(__dirname, "backend/schema.sql"),
   "utf-8",
 );
 sqliteDb.exec(schemaSql);
@@ -36,6 +36,8 @@ function ensureColumn(table, column, definition) {
   }
 }
 
+ensureColumn("merchants", "payee_name", "TEXT");
+ensureColumn("merchants", "merchant_category", "TEXT NOT NULL DEFAULT '0000'");
 ensureColumn("merchants", "rotation_enabled", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("merchants", "rotation_mode", "TEXT NOT NULL DEFAULT 'RANDOM'");
 ensureColumn("merchants", "rotation_upi_ids", "TEXT NOT NULL DEFAULT '[]'");

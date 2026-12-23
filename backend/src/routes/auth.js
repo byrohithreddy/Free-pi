@@ -14,7 +14,8 @@ import {
   findMerchantByEmail,
   createMerchant,
 } from '../lib/db.js';
-import { cleanString, isValidEmail, isValidUpiId } from '../lib/validate.js';
+import { cleanString, isValidEmail } from '../lib/validate.js';
+import { parseUpiQrPayload, PERSONAL_QR_MESSAGE } from '../lib/upi.js';
 import { authenticate } from '../middleware/auth.js';
 
 export async function handleAuth(request, env, path, method) {
@@ -44,11 +45,27 @@ async function handleRegister(request, env) {
   const email = cleanString(body.email, 254).toLowerCase();
   const password = body.password;
   const businessName = cleanString(body.businessName, 100);
-  const upiId = cleanString(body.upiId, 100);
   const phone = cleanString(body.phone, 32) || null;
+  const rawQrPayload = typeof body.qrPayload === 'string' ? body.qrPayload.trim() : '';
 
-  if (!email || !password || !businessName || !upiId) {
-    return jsonResponse({ error: 'Missing required fields: email, password, businessName, upiId', code: 'VALIDATION_ERROR' }, 400);
+  if (!email || !password || !businessName) {
+    return jsonResponse({ error: 'Missing required fields: email, password, businessName', code: 'VALIDATION_ERROR' }, 400);
+  }
+
+  if (!rawQrPayload) {
+    return jsonResponse(
+      { error: 'Please scan or upload your bank/PSP merchant UPI QR code to register.', code: 'QR_REQUIRED' },
+      400
+    );
+  }
+
+  const parsedQr = parseUpiQrPayload(rawQrPayload);
+  if (!parsedQr.ok) {
+    return jsonResponse({ error: parsedQr.error, code: parsedQr.code }, 400);
+  }
+
+  if (!parsedQr.data.isMerchantQr) {
+    return jsonResponse({ error: PERSONAL_QR_MESSAGE, code: 'PERSONAL_QR' }, 400);
   }
 
   if (!isValidEmail(email)) {
@@ -61,10 +78,6 @@ async function handleRegister(request, env) {
 
   if (typeof password !== 'string' || password.length < 8) {
     return jsonResponse({ error: 'Password must be at least 8 characters', code: 'VALIDATION_ERROR' }, 400);
-  }
-
-  if (!isValidUpiId(upiId)) {
-    return jsonResponse({ error: 'Invalid UPI ID format. Expected: username@bank', code: 'INVALID_UPI_ID' }, 400);
   }
 
   const existing = await findMerchantByEmail(env.DB, email);
@@ -80,7 +93,9 @@ async function handleRegister(request, env) {
     email,
     passwordHash,
     businessName,
-    upiId,
+    upiId: parsedQr.data.pa,
+    payeeName: parsedQr.data.pn,
+    merchantCategory: parsedQr.data.mc,
     phone,
     apiKeyPublic: publicKey,
     apiKeySecretHash: secretHash,

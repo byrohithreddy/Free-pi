@@ -56,6 +56,8 @@ export async function apiKeyOrJwtAuth(request, env) {
           id: merchant.id,
           business_name: merchant.business_name,
           upi_id: merchant.upi_id,
+          payee_name: merchant.payee_name || null,
+          merchant_category: merchant.merchant_category || '0000',
           api_key_secret_hash: merchant.api_key_secret_hash,
           rotation_enabled: merchant.rotation_enabled,
           rotation_mode: merchant.rotation_mode,

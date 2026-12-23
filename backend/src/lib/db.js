@@ -31,14 +31,19 @@ export async function findMerchantByApiKeyHash(db, apiKeySecretHash) {
 
 export async function createMerchant(db, data) {
   const result = await db.prepare(`
-    INSERT INTO merchants (email, password_hash, business_name, upi_id, phone, api_key_public, api_key_secret_hash)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO merchants (
+      email, password_hash, business_name, upi_id, payee_name, merchant_category,
+      phone, api_key_public, api_key_secret_hash
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING *
   `).bind(
     data.email,
     data.passwordHash,
     data.businessName,
     data.upiId,
+    data.payeeName || null,
+    data.merchantCategory || '0000',
     data.phone || null,
     data.apiKeyPublic,
     data.apiKeySecretHash,
@@ -52,6 +57,8 @@ export async function updateMerchant(db, id, updates) {
 
   if (updates.businessName !== undefined) { sets.push('business_name = ?'); values.push(updates.businessName); }
   if (updates.upiId !== undefined) { sets.push('upi_id = ?'); values.push(updates.upiId); }
+  if (updates.payeeName !== undefined) { sets.push('payee_name = ?'); values.push(updates.payeeName); }
+  if (updates.merchantCategory !== undefined) { sets.push('merchant_category = ?'); values.push(updates.merchantCategory); }
   if (updates.passwordHash !== undefined) { sets.push('password_hash = ?'); values.push(updates.passwordHash); }
   if (updates.apiKeyPublic !== undefined) { sets.push('api_key_public = ?'); values.push(updates.apiKeyPublic); }
   if (updates.apiKeySecretHash !== undefined) { sets.push('api_key_secret_hash = ?'); values.push(updates.apiKeySecretHash); }

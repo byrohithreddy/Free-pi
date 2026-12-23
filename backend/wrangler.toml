@@ -1,26 +1,19 @@
-name = "free-pi"
-main = "worker/src/index.js"
+name = "free-pi-api"
+main = "src/index.js"
 compatibility_date = "2024-12-01"
 compatibility_flags = ["nodejs_compat"]
-
-# Serve the React/Vite production build directly from Cloudflare's edge CDN.
-# Only /api/* hits the Worker; all pages and assets bypass Worker invocation.
-[assets]
-directory = "./frontend/dist"
-binding = "ASSETS"
-not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
 
 [observability]
 enabled = true
 
 [vars]
 NODE_ENV = "production"
-# Optional: comma-separated origins for external API callers (same-origin works automatically).
-# The first origin is also used when building payment links if explicitly set.
-# FRONTEND_URL = "https://your-custom-domain.com"
+# Required for separate Cloudflare Pages + Workers deployments:
+# Comma-separated exact origin allowlist (never use "*" or wildcard *.pages.dev).
+# The first origin is also used when generating hosted paymentUrl links.
+FRONTEND_URL = "https://REPLACE_WITH_YOUR_PAGES_DOMAIN.pages.dev"
 
-# Secrets (set with `npx wrangler secret put <NAME>`, never commit values here):
+# Secrets (set with `npx wrangler secret put <NAME> --config backend/wrangler.toml`):
 # - JWT_SECRET
 # - TRANSACTION_SECRET
 # - ADMIN_GROWTH_USERNAME

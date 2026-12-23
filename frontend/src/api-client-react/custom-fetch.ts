@@ -30,6 +30,22 @@ export function setBaseUrl(url: string | null): void {
 }
 
 /**
+ * Returns the configured API base URL (without trailing slash), or null when
+ * using same-origin requests.
+ */
+export function getApiBaseUrl(): string | null {
+  return _baseUrl;
+}
+
+/**
+ * Resolves a relative API path against the configured base URL when present.
+ */
+export function resolveApiUrl(path: string): string {
+  if (!_baseUrl || !path.startsWith("/")) return path;
+  return `${_baseUrl}${path}`;
+}
+
+/**
  * Register a getter that supplies a bearer auth token.  Before every fetch
  * the getter is invoked; when it returns a non-null string, an
  * `Authorization: Bearer <token>` header is attached to the request.

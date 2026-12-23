@@ -19,8 +19,13 @@ export interface RegisterRequest {
   /** @minLength 8 */
   password: string;
   businessName: string;
-  upiId: string;
+  upiId?: string;
+  qrPayload: string;
   phone?: string;
+}
+
+export interface UpdateUpiQrRequest {
+  qrPayload: string;
 }
 
 export type RotationMode = "RANDOM" | "ROUND_ROBIN";
@@ -65,6 +70,9 @@ export interface MerchantProfile {
   email: string;
   businessName: string;
   upiId: string;
+  payeeName?: string | null;
+  merchantCategory?: string;
+  qrVerified?: boolean;
   phone?: string;
   apiKeyPublic: string;
   rotationEnabled?: boolean;

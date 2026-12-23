@@ -6,6 +6,8 @@ import { Link, useLocation } from "wouter";
 import { useRegisterMerchant } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
+import { QrCapture } from "@/components/QrCapture";
+import { parseUpiQrPayloadClient, PERSONAL_QR_DISCLAIMER } from "@/lib/upiQr";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -30,7 +32,6 @@ import { BsQrCode } from "react-icons/bs";
 
 const registerSchema = z.object({
   businessName: z.string().min(2, { message: "Business name must be at least 2 characters" }),
-  upiId: z.string().regex(/^[\w.-]+@[\w.-]+$/, { message: "Invalid UPI format (e.g. name@oksbi)" }),
   phone: z
     .string()
     .regex(/^[6-9]\d{9}$/, { message: "Enter a valid 10-digit Indian mobile number" }),
@@ -48,6 +49,8 @@ export default function Register() {
   const [apiKeys, setApiKeys] = useState<{ public: string; secret: string } | null>(null);
   const [pendingAuth, setPendingAuth] = useState<{ token: string; merchant: any } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [qrPayload, setQrPayload] = useState("");
+  const [qrError, setQrError] = useState<string | null>(null);
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -55,14 +58,30 @@ export default function Register() {
       email: "",
       password: "",
       businessName: "",
-      upiId: "",
       phone: "",
     },
   });
 
   const onSubmit = (data: RegisterFormValues) => {
+    const trimmedQr = qrPayload.trim();
+    if (!trimmedQr) {
+      setQrError("Upload or paste your bank/PSP merchant UPI QR code to continue.");
+      return;
+    }
+
+    const parsed = parseUpiQrPayloadClient(trimmedQr);
+    if (!parsed.ok) {
+      setQrError(parsed.error);
+      return;
+    }
+    if (!parsed.data.isMerchantQr) {
+      setQrError(PERSONAL_QR_DISCLAIMER);
+      return;
+    }
+
+    setQrError(null);
     registerMutation.mutate(
-      { data },
+      { data: { ...data, qrPayload: trimmedQr } },
       {
         onSuccess: (res) => {
           setApiKeys({ public: res.apiKeyPublic, secret: res.apiKeySecret });
@@ -75,7 +94,10 @@ export default function Register() {
         onError: (err: any) => {
           toast({
             title: "Registration failed",
-            description: err?.message || "Could not create account. Please check your details.",
+            description:
+              err?.data?.error ||
+              err?.message ||
+              "Could not create account. Please check your details.",
             variant: "destructive",
           });
         },
@@ -243,7 +265,7 @@ export default function Register() {
               Create merchant account
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Set up your UPI ID to begin creating hosted payment links.
+              Scan or upload your merchant UPI QR code to begin creating hosted payment links.
             </p>
           </div>
 
@@ -295,26 +317,26 @@ export default function Register() {
                 />
               </div>
 
-              <FormField
-                control={form.control}
-                name="upiId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="text-xs font-medium text-foreground">
-                      Recipient UPI ID
-                    </FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="merchant@okhdfcbank"
-                        disabled={registerMutation.isPending}
-                        className="h-10 rounded-lg bg-background font-mono text-sm"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage className="text-xs" />
-                  </FormItem>
+              <div className="space-y-2 rounded-xl border border-border bg-background/40 p-4">
+                <label
+                  htmlFor="register-merchant-qr"
+                  className="text-xs font-medium text-foreground block"
+                >
+                  Merchant UPI QR code <span className="text-destructive">*</span>
+                </label>
+                <QrCapture
+                  id="register-merchant-qr"
+                  value={qrPayload}
+                  onChange={(next) => {
+                    setQrPayload(next);
+                    if (qrError) setQrError(null);
+                  }}
+                  disabled={registerMutation.isPending}
+                />
+                {qrError && (
+                  <p className="text-xs font-medium text-destructive">{qrError}</p>
                 )}
-              />
+              </div>
 
               <FormField
                 control={form.control}

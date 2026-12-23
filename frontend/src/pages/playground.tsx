@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { getApiBaseUrl, resolveApiUrl } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,8 @@ export default function ApiPlayground() {
   }, [apiKey]);
 
   const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://your-domain.com";
+    getApiBaseUrl() ||
+    (typeof window !== "undefined" ? window.location.origin : "https://your-domain.com");
 
   const curlPreview = useMemo(() => {
     const lines = [
@@ -140,7 +142,7 @@ export default function ApiPlayground() {
         headers["Idempotency-Key"] = idempotencyKey.trim();
       }
 
-      const response = await fetch("/api/payments", {
+      const response = await fetch(resolveApiUrl("/api/payments"), {
         method: "POST",
         headers,
         body: JSON.stringify(requestPayload),

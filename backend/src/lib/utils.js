@@ -110,11 +110,16 @@ export function formatTransaction(t) {
 
 // Format a raw D1 merchant row to the API response shape
 export function formatMerchantProfile(merchant) {
+  const merchantCategory = merchant.merchant_category || '0000';
+  const payeeName = merchant.payee_name || null;
   return {
     id: String(merchant.id),
     email: merchant.email,
     businessName: merchant.business_name,
     upiId: merchant.upi_id,
+    payeeName,
+    merchantCategory,
+    qrVerified: Boolean(payeeName || merchantCategory !== '0000'),
     phone: merchant.phone || undefined,
     apiKeyPublic: merchant.api_key_public,
     rotationEnabled: Boolean(merchant.rotation_enabled),

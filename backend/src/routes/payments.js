@@ -8,8 +8,8 @@ import { jsonResponse, parseJsonBody, formatTransaction, getActiveUpiPool } from
 import {
   generateTransactionId,
   generateTransactionHash,
-  generateUPIIntentURLs,
 } from '../lib/auth.js';
+import { buildUpiIntentUrl } from '../lib/upi.js';
 import {
   createTransaction,
   findTransactionByIdempotencyKey,
@@ -176,10 +176,14 @@ async function handleCreatePayment(request, env) {
 
     const receivingUpiId = await selectReceivingUpiId(merchant, env);
 
-    const upiUrls = generateUPIIntentURLs(
-      receivingUpiId, merchant.business_name, amount, cleanOrderId, transactionId
-    );
-    const upiIntentUrl = upiUrls.generic;
+    const upiIntentUrl = buildUpiIntentUrl({
+      vpa: receivingUpiId,
+      payeeName: merchant.payee_name || merchant.business_name,
+      merchantCategory: merchant.merchant_category || '0000',
+      amountPaise: amount,
+      orderId: cleanOrderId,
+      txnRef: transactionId,
+    });
     const qrCodeDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiIntentUrl)}`;
 
     transaction = await createTransaction(env.DB, {

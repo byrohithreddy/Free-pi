@@ -6,7 +6,7 @@
 
 **Developer-First UPI Payment Requests, Hosted Checkout & Merchant Verification Workflow**
 
-[![Platform](https://img.shields.io/badge/Platform-Cloudflare%20Workers%20%2B%20Static%20Assets-f38020?style=flat-square&logo=cloudflare)](https://developers.cloudflare.com/workers/static-assets/)
+[![Platform](https://img.shields.io/badge/Platform-Cloudflare%20Pages%20%2B%20Workers-f38020?style=flat-square&logo=cloudflare)](https://developers.cloudflare.com/workers/)
 [![Frontend](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript-3178c6?style=flat-square&logo=react)](https://react.dev/)
 [![Build](https://img.shields.io/badge/Build-Vite-646cff?style=flat-square&logo=vite)](https://vite.dev/)
 [![Database](https://img.shields.io/badge/Database-Cloudflare%20D1-faad3f?style=flat-square&logo=cloudflare)](https://developers.cloudflare.com/d1/)
@@ -24,7 +24,7 @@
 
 Free Pi generates UPI intent instructions and QR-code URLs, captures customer details and customer-submitted UTR references, and gives merchants a place to review, confirm, or reject requests. The dashboard also provides transaction search, status filtering, analytics, profile management, and API credential controls.
 
-The application deploys as a **single unified Cloudflare Worker with Static Assets**, serving the React/Vite frontend directly from Cloudflare's edge CDN and running `/api/*` routes in the same Worker backed by **Cloudflare D1**.
+The application deploys as **two separate Cloudflare services**: the React/Vite frontend on **Cloudflare Pages** (`frontend/`) and the API on **Cloudflare Workers** (`backend/`) backed by **Cloudflare D1**.
 
 > **Important payment boundary:** Free Pi is a payment-request and tracking tool, not a bank or payment processor. The current workflow does not independently verify bank settlement or query a UPI provider. A customer-submitted UTR is not proof that funds have reached the merchant. Merchants must independently verify the transfer before fulfilling an order.
 
@@ -32,46 +32,41 @@ The application deploys as a **single unified Cloudflare Worker with Static Asse
 
 ## 🏛️ System Architecture
 
-Free Pi uses a unified Cloudflare Worker deployment (`wrangler.toml` at the project root) with code neatly organized into `frontend/` and `worker/`.
+Free Pi is cleanly split into `frontend/` (**Cloudflare Pages**, `frontend/wrangler.toml`) and `backend/` (**Cloudflare Workers**, `backend/wrangler.toml`).
 
 ```text
-                    ┌──────────────────────────────────────────┐
-                    │       Cloudflare Edge (Single Origin)    │
-                    │                                          │
-                    │  /* (pages & assets)                     │
-                    │   └──► Static Assets (frontend/dist)     │
-                    │         React + TypeScript + Vite SPA    │
-                    │                                          │
-                    │  /api/* (run_worker_first)               │
-                    │   └──► Cloudflare Worker (worker/src/)   │
-                    │         Rate Limit · Auth · Cache · API  │
-                    └────────────────────┬─────────────────────┘
-                                         │
-                        ┌────────────────┴────────────────┐
-                        ▼                                 ▼
-              ┌──────────────────┐              ┌──────────────────┐
-              │  Cloudflare D1   │              │  Optional KV /   │
-              │  SQLite Schema   │              │  Rate Limiter    │
-              └──────────────────┘              └──────────────────┘
+    ┌────────────────────────────────┐      HTTPS + CORS       ┌──────────────────────────────────┐
+    │       Cloudflare Pages         │ ──────────────────────► │       Cloudflare Workers         │
+    │     frontend/ (dist SPA)       │   VITE_API_URL          │     backend/src/index.js         │
+    │  React + TypeScript + Vite     │                         │  Rate Limit · Auth · Cache · API │
+    │  _redirects SPA fallback       │                         └────────────────┬─────────────────┘
+    └────────────────────────────────┘                                          │
+                                                                 ┌──────────────┴──────────────┐
+                                                                 ▼                             ▼
+                                                       ┌──────────────────┐          ┌──────────────────┐
+                                                       │  Cloudflare D1   │          │  Optional KV /   │
+                                                       │  SQLite Schema   │          │  Rate Limiter    │
+                                                       └──────────────────┘          └──────────────────┘
 
         Hosted customer payment page (/pay/:transactionId)
                      │
-                     ├── UPI intent URL ──► Customer's UPI application
+                     ├── UPI intent URL ──► Customer's UPI application (verified pn + 4-digit mc)
                      │
                      └── QR-code URL ─────► External QR rendering service
 ```
 
-### 1. Unified Edge Frontend & API
-- **Static Assets (`frontend/dist`)** are served directly from Cloudflare's CDN with SPA routing (`not_found_handling = "single-page-application"`). Page loads and static files do not invoke the Worker.
-- **API routes (`/api/*`)** run inside the same Worker on the **same origin**, eliminating cross-origin CORS complexity and removing the need for a separate `VITE_API_URL` configuration.
+### 1. Separate Frontend (Pages) & Backend (Workers)
+- **Cloudflare Pages (`frontend/`)** serves the static React/Vite SPA build (`frontend/dist`) with SPA fallback routing (`frontend/public/_redirects`). Configure `VITE_API_URL` at build time to target the deployed Worker origin.
+- **Cloudflare Workers (`backend/`)** serves `/api/*` routes with exact-origin CORS allowlisting driven by `FRONTEND_URL` (comma-separated origins; the first origin is also used when building hosted `paymentUrl` links).
 
 ### 2. Local Development Runtime (`server.js`)
-For local preview and development, `server.js` runs an Express server on port `3000` that mounts Vite dev middleware alongside the exact same `worker/src/index.js` handler backed by Node.js 22's built-in in-memory `node:sqlite` wrapped in a D1-compatible adapter (with idempotent startup column checks). Data resets on restart locally; Cloudflare D1 persists data in production.
+For local preview and development, `server.js` runs an Express server on port `3000` that mounts Vite dev middleware alongside the exact same `backend/src/index.js` handler backed by Node.js 22's built-in in-memory `node:sqlite` wrapped in a D1-compatible adapter (with idempotent startup column checks). Data resets on restart locally; Cloudflare D1 persists data in production.
 
-### 3. Modular Worker Layer (`worker/src/`)
+### 3. Modular Backend Layer (`backend/src/`)
 Dedicated modules keep the backend clean and easy to extend:
 - `routes/` — `auth.js`, `payments.js`, `merchant.js`, `public.js`, `statusChecker.js`
 - `middleware/auth.js` — JWT verification and cached O(1) API-key lookup
+- `lib/upi.js` — Merchant UPI QR parser, personal-QR gate, payee name normalizer, and intent link builder
 - `lib/auth.js` — Web Crypto JWT, PBKDF2-SHA256 passwords, SHA-256 API keys, constant-time comparisons
 - `lib/cache.js` — Bounded in-memory L1 cache with optional Cloudflare KV (`env.CACHE`) support
 - `lib/rateLimit.js` — Tiered per-route rate limiter with optional native `RATE_LIMITER` binding
@@ -79,7 +74,7 @@ Dedicated modules keep the backend clean and easy to extend:
 - `lib/db.js` — Parameterized D1 SQL queries and single-pass aggregations
 
 ### 4. Persistence Layer
-Cloudflare D1 stores merchant profiles and payment transactions with composite indexes tuned for concurrent traffic, unique API-key lookup, UTR matching, and idempotent payment creation.
+Cloudflare D1 stores merchant profiles (including QR-verified `payee_name` and `merchant_category`) and payment transactions with composite indexes tuned for concurrent traffic, unique API-key lookup, UTR matching, and idempotent payment creation.
 
 ---
 
@@ -106,31 +101,36 @@ npm run cf:dev
 ### Build & Lint
 ```bash
 npm run build   # builds frontend/dist
-npm run lint    # syntax-checks server.js and all worker/src modules
+npm run lint    # syntax-checks server.js and all backend/src modules
 ```
 
-### Fresh Cloudflare Deployment
-See [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md) for the complete guide. In short:
+### Fresh Cloudflare Deployment (Pages + Workers)
+See [CLOUDFLARE_DEPLOY.md](CLOUDFLARE_DEPLOY.md) for the complete step-by-step guide. In short:
 ```bash
 npx wrangler d1 create upi-payments
-# Paste database_id into root wrangler.toml
+# Paste database_id into backend/wrangler.toml
 npm run db:init
 npm run db:verify
 
-npx wrangler secret put JWT_SECRET
-npx wrangler secret put TRANSACTION_SECRET
-npx wrangler secret put ADMIN_GROWTH_USERNAME
-npx wrangler secret put ADMIN_GROWTH_PASSWORD
+npx wrangler secret put JWT_SECRET --config backend/wrangler.toml
+npx wrangler secret put TRANSACTION_SECRET --config backend/wrangler.toml
+npx wrangler secret put ADMIN_GROWTH_USERNAME --config backend/wrangler.toml
+npx wrangler secret put ADMIN_GROWTH_PASSWORD --config backend/wrangler.toml
 
-npm run cf:deploy
+npm run cf:deploy:backend
+VITE_API_URL=https://free-pi-api.<your-subdomain>.workers.dev npm run cf:deploy:frontend
 ```
 
-### Upgrading an Existing D1 Database (Dynamic UPI Rotation)
-If your remote `upi-payments` D1 database already existed before Dynamic UPI Rotation was added, run these statements once (`CREATE TABLE IF NOT EXISTS` in `npm run db:init` will not alter existing tables):
+### Upgrading an Existing D1 Database
+`CREATE TABLE IF NOT EXISTS` in `npm run db:init` will not alter existing tables. Apply these statements once on pre-existing remote databases:
 ```bash
-npx wrangler d1 execute upi-payments --remote --command="ALTER TABLE merchants ADD COLUMN rotation_enabled INTEGER NOT NULL DEFAULT 0; ALTER TABLE merchants ADD COLUMN rotation_mode TEXT NOT NULL DEFAULT 'RANDOM'; ALTER TABLE merchants ADD COLUMN rotation_upi_ids TEXT NOT NULL DEFAULT '[]'; ALTER TABLE merchants ADD COLUMN rotation_index INTEGER NOT NULL DEFAULT 0; ALTER TABLE transactions ADD COLUMN receiving_upi_id TEXT; CREATE INDEX IF NOT EXISTS idx_transactions_merchant_receiving_upi ON transactions(merchant_id, receiving_upi_id);"
+# Merchant QR Capture columns
+npx wrangler d1 execute upi-payments --remote --config backend/wrangler.toml --command="ALTER TABLE merchants ADD COLUMN payee_name TEXT; ALTER TABLE merchants ADD COLUMN merchant_category TEXT NOT NULL DEFAULT '0000';"
+
+# Dynamic UPI Rotation columns & index (if not already applied)
+npx wrangler d1 execute upi-payments --remote --config backend/wrangler.toml --command="ALTER TABLE merchants ADD COLUMN rotation_enabled INTEGER NOT NULL DEFAULT 0; ALTER TABLE merchants ADD COLUMN rotation_mode TEXT NOT NULL DEFAULT 'RANDOM'; ALTER TABLE merchants ADD COLUMN rotation_upi_ids TEXT NOT NULL DEFAULT '[]'; ALTER TABLE merchants ADD COLUMN rotation_index INTEGER NOT NULL DEFAULT 0; ALTER TABLE transactions ADD COLUMN receiving_upi_id TEXT; CREATE INDEX IF NOT EXISTS idx_transactions_merchant_receiving_upi ON transactions(merchant_id, receiving_upi_id);"
 ```
-*(Fresh D1 databases initialized via `npm run db:init` already include these columns and index.)*
+*(Fresh D1 databases initialized via `npm run db:init` already include all columns and indexes.)*
 
 ---
 
@@ -146,8 +146,8 @@ Free Pi implements practical authentication, validation, and operational safegua
 - **Atomic state transitions:** Confirm, reject, customer detail, and UTR updates enforce `WHERE status = 'PENDING'` atomically to prevent double-counted revenue or late overwrites under concurrent traffic.
 - **Idempotency:** Optional `Idempotency-Key` header on `POST /api/payments` prevents duplicate payment creation on network retries.
 - **Parameterized SQL:** All D1 queries use bound parameters.
-- **Input validation:** Centralized validators in `worker/src/lib/validate.js` enforce strict formats, integer paise bounds, and bounded pagination (`limit` capped at `500`).
-- **Transport, CORS & tracing headers:** Non-local HTTP requests redirect to HTTPS, CORS allows same-origin requests plus any comma-separated allowlist in `FRONTEND_URL` (with `Vary: Origin`), API responses set `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS, and `X-Request-Id`.
+- **Input validation:** Centralized validators in `backend/src/lib/validate.js` and `backend/src/lib/upi.js` enforce strict formats, mandatory merchant QR verification (4-digit `mc != '0000'`), integer paise bounds, and bounded pagination (`limit` capped at `500`).
+- **Transport, CORS & tracing headers:** Non-local HTTP requests redirect to HTTPS, CORS enforces the exact comma-separated origin allowlist in `FRONTEND_URL` (with `Vary: Origin`, never wildcard `*`), API responses set `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS, and `X-Request-Id`.
 
 ### Authentication Model
 
@@ -225,9 +225,16 @@ Free Pi implements practical authentication, validation, and operational safegua
 - Optional toggle to stay on the page and inspect the live masked `cURL` snippet, HTTP status, response latency (`ms`), `X-Request-Id`, and formatted JSON response.
 - Entered secret keys stay strictly in React component memory and are never written to browser storage.
 
-### 3. Dynamic UPI Rotation (`/upi-rotation`) *(Optional)*
+### 3. Mandatory Merchant QR Capture (`/register`, `/settings`)
+- Both registration (`POST /api/auth/register`) and primary UPI ID updates (`PUT /api/merchant/upi-qr`) require a bank/PSP-issued **merchant** UPI QR code carrying a 4-digit merchant category code (`mc != '0000'`).
+- Manual primary UPI ID entry is disabled; images are decoded locally in the browser using `jsQR` over `<canvas>` (or pasted as `upi://pay?...` text) and always re-validated authoritatively on the Worker.
+- Personal P2P QRs (missing `mc`) are rejected with `400 PERSONAL_QR` and a clear explanation.
+- The scanned payee name (`pn`) is URL-encoded verbatim and paired with the real `mc` on every generated intent link (with `tr` capped at 35 characters per UPI spec).
+- *Note:* Scanning verifies the address, payee name, and category encoded in the QR sticker — not live bank account settlement status.
+
+### 4. Dynamic UPI Rotation (`/upi-rotation`) *(Optional)*
 - Disabled by default so single-VPA merchants stay unchanged; opt in anytime from the sidebar.
-- Rotate payment intent URLs and QR codes across your primary UPI ID plus up to **2 backup UPI IDs** (**3 total**, with optional labels).
+- Rotate payment intent URLs and QR codes across your primary UPI ID plus up to **2 backup UPI IDs** (**3 total**, with optional labels). All links currently use the primary merchant QR's `payeeName` and `merchantCategory`.
 - Choose between **Random** (`crypto.getRandomValues`) and **Round-robin** (atomic persistent database cursor across Worker isolates).
 - Tracks per-UPI payment counts, confirmed/pending counts, traffic share percentage, and confirmed rupee totals.
 - Validation prevents duplicate handles (case-insensitive against primary and sibling slots) and invalid UPI formats; updating rotation immediately clears the cached API-key merchant entry.
@@ -276,7 +283,7 @@ Free Pi implements practical authentication, validation, and operational safegua
 
 ## 🗄️ Database Schema & Data Model
 
-Free Pi uses Cloudflare D1 (SQLite-compatible). Schema lives in `worker/schema.sql`.
+Free Pi uses Cloudflare D1 (SQLite-compatible). Schema lives in `backend/schema.sql`.
 
 ### Core Tables
 
@@ -287,7 +294,9 @@ Free Pi uses Cloudflare D1 (SQLite-compatible). Schema lives in `worker/schema.s
 | `email` | Unique merchant login identifier |
 | `password_hash` | Salted PBKDF2-SHA256 password hash |
 | `business_name` | Merchant or business display name |
-| `upi_id` | Merchant UPI ID / VPA |
+| `upi_id` | Primary merchant UPI ID / VPA (sourced strictly from merchant QR) |
+| `payee_name` | Verified payee name (`pn`) extracted from merchant QR (`NULL` for legacy un-scanned rows) |
+| `merchant_category` | 4-digit merchant category code (`mc`) from merchant QR (default `'0000'`) |
 | `phone` | Optional contact number |
 | `api_key_public` | Unique public API key (`pk_live_...`) |
 | `api_key_secret_hash` | Unique indexed SHA-256 digest of the secret API key |
@@ -360,9 +369,9 @@ All API endpoints use JSON request and response bodies. Protected routes require
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
 | GET | `/api/healthz` | Public | Health and D1 database readiness check (`200` / `503`) |
-| POST | `/api/auth/register` | Public | Register a merchant |
+| POST | `/api/auth/register` | Public | Register a merchant (requires valid merchant `qrPayload` with 4-digit `mc`) |
 | POST | `/api/auth/login` | Public | Authenticate a merchant |
-| GET | `/api/auth/me` | JWT | Get current merchant profile |
+| GET | `/api/auth/me` | JWT | Get current merchant profile (includes `payeeName`, `merchantCategory`, `qrVerified`) |
 | POST | `/api/payments` | JWT / API key | Create a payment request (supports `Idempotency-Key`; returns selected `receivingUpiId`) |
 | GET | `/api/payments` | JWT | List transactions (bounded pagination, `limit` max `500`, searchable by `receivingUpiId`) |
 | GET | `/api/payments/:transactionId` | JWT | Get transaction details |
@@ -371,7 +380,8 @@ All API endpoints use JSON request and response bodies. Protected routes require
 | POST | `/api/payments/confirm-by-utr` | JWT | Atomically confirm a pending transaction by UTR |
 | GET | `/api/merchant/stats` | JWT | Get merchant dashboard statistics (cached `5s`) |
 | GET | `/api/merchant/admin-growth` | Basic Auth | System-wide growth analytics (env secrets required) |
-| PUT | `/api/merchant/profile` | JWT | Update merchant profile / password |
+| PUT | `/api/merchant/profile` | JWT | Update business name / password (manual `upiId` edits rejected with `400 QR_REQUIRED`) |
+| PUT | `/api/merchant/upi-qr` | JWT | Replace primary UPI ID, `payeeName`, and `merchantCategory` from a verified merchant QR |
 | GET | `/api/merchant/rotation` | JWT | Read Dynamic UPI Rotation settings, active pool, and per-UPI usage stats |
 | PUT | `/api/merchant/rotation` | JWT | Update rotation toggle, mode (`RANDOM` \| `ROUND_ROBIN`), and up to 2 backup UPI IDs |
 | POST | `/api/merchant/api-keys/regenerate` | JWT | Rotate API credentials and revoke cached key |
@@ -421,59 +431,66 @@ The amount is expressed in integer paise (`5000` = ₹50.00).
 
 ```text
 Free-pi/
-├── frontend/
+├── frontend/                       # Cloudflare Pages app
 │   ├── public/
+│   │   ├── _redirects              # SPA fallback rule for Pages
 │   │   ├── favicon.svg
 │   │   └── opengraph.png
 │   ├── src/
 │   │   ├── api-client-react/
 │   │   │   ├── generated/          # Typed API schemas and React Query hooks
-│   │   │   ├── custom-fetch.ts     # Shared fetch wrapper
-│   │   │   └── rotation.ts         # UPI Rotation React Query hooks
+│   │   │   ├── custom-fetch.ts     # Shared fetch wrapper + VITE_API_URL helpers
+│   │   │   ├── rotation.ts         # UPI Rotation React Query hooks
+│   │   │   └── upi-qr.ts           # Merchant QR update mutation hook
 │   │   ├── components/
 │   │   │   ├── layout/             # AppLayout & sidebar navigation
 │   │   │   ├── modals/             # Payment creation & transaction detail modals
 │   │   │   ├── ui/                 # Active Radix/Tailwind UI primitives
-│   │   │   └── ApiDocsSection.tsx  # Interactive API documentation component
+│   │   │   ├── ApiDocsSection.tsx  # Interactive API documentation component
+│   │   │   └── QrCapture.tsx       # Paste / image upload merchant QR capture UI
 │   │   ├── hooks/                  # Shared React hooks
 │   │   ├── lib/
 │   │   │   ├── auth.tsx            # Merchant authentication context
+│   │   │   ├── upiQr.ts            # Client QR preview parser & local jsQR decoder
 │   │   │   └── utils.ts            # Classname & currency helpers
 │   │   ├── pages/                  # Landing, dashboard, transactions, analytics,
 │   │   │                           # upi-rotation, api-keys, playground, settings,
 │   │   │                           # login, register, pay, donate, Admingrowth
 │   │   ├── App.tsx                 # Routes and providers
 │   │   ├── index.css               # Theme tokens & Tailwind styles
-│   │   └── main.tsx                # Frontend entry point
+│   │   └── main.tsx                # Frontend entry point (sets API base URL)
+│   ├── .env.example                # VITE_API_URL template
 │   ├── components.json
 │   ├── index.html
 │   ├── package.json
-│   └── vite.config.ts
-├── worker/
+│   ├── vite.config.ts
+│   └── wrangler.toml               # Cloudflare Pages config
+├── backend/                        # Cloudflare Workers API
 │   ├── src/
 │   │   ├── lib/
 │   │   │   ├── auth.js             # JWT, PBKDF2, SHA-256 API keys, HMAC hash
 │   │   │   ├── cache.js            # Bounded L1 cache + optional KV layer
 │   │   │   ├── db.js               # Parameterized D1 SQL queries
 │   │   │   ├── rateLimit.js        # Tiered limiter + optional CF binding
+│   │   │   ├── upi.js              # Merchant QR parser, MCC gate & intent URL builder
 │   │   │   ├── utils.js            # Response helpers & formatters
 │   │   │   └── validate.js         # Shared input validators
 │   │   ├── middleware/
 │   │   │   └── auth.js             # JWT and cached O(1) API-key auth
 │   │   ├── routes/
-│   │   │   ├── auth.js             # Registration, login, current merchant
+│   │   │   ├── auth.js             # Registration (QR-gated), login, current merchant
 │   │   │   ├── payments.js         # Payment lifecycle & idempotency
-│   │   │   ├── merchant.js         # Profile, stats, UPI rotation, key rotation, admin growth
+│   │   │   ├── merchant.js         # Profile, QR update, stats, UPI rotation, key rotation, admin growth
 │   │   │   ├── public.js           # Hosted payment page & customer/UTR routes
 │   │   │   └── statusChecker.js    # Public order-status lookup
-│   │   └── index.js                # Unified Worker entry point (API + Assets)
-│   └── schema.sql                  # D1 tables, constraints & composite indexes
+│   │   └── index.js                # API-only Worker entry point
+│   ├── schema.sql                  # D1 tables, constraints & composite indexes
+│   └── wrangler.toml               # Cloudflare Workers + D1 config
 ├── server.js                       # Local Express + Vite + node:sqlite runtime
-├── wrangler.toml                   # Unified Cloudflare Worker + Static Assets config
 ├── package.json                    # Root workspace & deploy/db scripts
 ├── .env.example                    # Local Node environment variable template
 ├── .dev.vars.example               # Local Wrangler secret variable template
-├── CLOUDFLARE_DEPLOY.md            # Fresh Cloudflare deployment & scaling guide
+├── CLOUDFLARE_DEPLOY.md            # Fresh separate Pages + Workers deployment guide
 └── README.md
 ```
 

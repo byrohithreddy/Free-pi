@@ -25,6 +25,7 @@ import {
 } from '../lib/db.js';
 import { cacheGet, cacheSet, cacheDelete, cacheKeys } from '../lib/cache.js';
 import { cleanString, isValidUpiId, isValidRotationMode } from '../lib/validate.js';
+import { parseUpiQrPayload, PERSONAL_QR_MESSAGE } from '../lib/upi.js';
 import { authenticate } from '../middleware/auth.js';
 
 export async function handleMerchant(request, env, path, method) {
@@ -38,6 +39,10 @@ export async function handleMerchant(request, env, path, method) {
 
   if (path === '/api/merchant/profile' && method === 'PUT') {
     return handleUpdateProfile(request, env);
+  }
+
+  if (path === '/api/merchant/upi-qr' && method === 'PUT') {
+    return handleUpdateUpiQr(request, env);
   }
 
   if (path === '/api/merchant/rotation' && method === 'GET') {
@@ -146,10 +151,15 @@ async function handleUpdateProfile(request, env) {
 
   if (body.upiId !== undefined && body.upiId !== null && String(body.upiId).trim() !== '') {
     const cleanUpi = cleanString(body.upiId, 100);
-    if (!isValidUpiId(cleanUpi)) {
-      return jsonResponse({ error: 'Invalid UPI ID format', code: 'INVALID_UPI_ID' }, 400);
+    if (cleanUpi.toLowerCase() !== String(merchant.upi_id || '').trim().toLowerCase()) {
+      return jsonResponse(
+        {
+          error: 'To change your primary UPI ID, scan or upload a merchant UPI QR code.',
+          code: 'QR_REQUIRED',
+        },
+        400
+      );
     }
-    updates.upiId = cleanUpi;
   }
 
   if (body.newPassword) {
@@ -172,10 +182,53 @@ async function handleUpdateProfile(request, env) {
 
   const updated = await updateMerchant(env.DB, merchant.id, updates);
 
-  // Invalidate cached API-key merchant entry so updated UPI ID / business name apply immediately
-  if (updates.businessName !== undefined || updates.upiId !== undefined) {
+  // Invalidate cached API-key merchant entry so updated business name applies immediately
+  if (updates.businessName !== undefined) {
     await cacheDelete(env, cacheKeys.apiKeyMerchant(merchant.api_key_secret_hash));
   }
+
+  return jsonResponse(formatMerchantProfile(updated));
+}
+
+// ---------------------------------------------------------------------------
+// PUT /api/merchant/upi-qr — Update primary UPI identity from a merchant QR
+// ---------------------------------------------------------------------------
+async function handleUpdateUpiQr(request, env) {
+  const auth = await authenticate(request, env);
+  if (auth.error) return auth.error;
+  const merchant = auth.merchant;
+
+  const body = await parseJsonBody(request);
+  if (!body) return jsonResponse({ error: 'Invalid JSON body', code: 'VALIDATION_ERROR' }, 400);
+
+  const rawQrPayload = typeof body.qrPayload === 'string' ? body.qrPayload.trim() : '';
+  if (!rawQrPayload) {
+    return jsonResponse(
+      { error: 'Please paste or upload a merchant UPI QR code.', code: 'EMPTY_PAYLOAD' },
+      400
+    );
+  }
+
+  const parsedQr = parseUpiQrPayload(rawQrPayload);
+  if (!parsedQr.ok) {
+    return jsonResponse({ error: parsedQr.error, code: parsedQr.code }, 400);
+  }
+
+  if (!parsedQr.data.isMerchantQr) {
+    return jsonResponse({ error: PERSONAL_QR_MESSAGE, code: 'PERSONAL_QR' }, 400);
+  }
+
+  const updated = await updateMerchant(env.DB, merchant.id, {
+    upiId: parsedQr.data.pa,
+    payeeName: parsedQr.data.pn,
+    merchantCategory: parsedQr.data.mc,
+  });
+
+  await cacheDelete(
+    env,
+    cacheKeys.apiKeyMerchant(merchant.api_key_secret_hash),
+    cacheKeys.merchantStats(merchant.id)
+  );
 
   return jsonResponse(formatMerchantProfile(updated));
 }

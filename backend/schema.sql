@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS merchants (
   password_hash TEXT NOT NULL,
   business_name TEXT NOT NULL,
   upi_id TEXT NOT NULL,
+  payee_name TEXT,
+  merchant_category TEXT NOT NULL DEFAULT '0000',
   phone TEXT,
   api_key_public TEXT NOT NULL UNIQUE,
   api_key_secret_hash TEXT NOT NULL UNIQUE,

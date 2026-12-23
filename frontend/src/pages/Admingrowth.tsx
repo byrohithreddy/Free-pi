@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { resolveApiUrl } from "@workspace/api-client-react";
 import { formatRupees } from "@/lib/utils";
 import { CheckCircle2, Clock, Lock, RefreshCw, XCircle } from "lucide-react";
 import {
@@ -70,7 +71,7 @@ type AdminGrowthStats = {
 const adminAuthStorageKey = "fp_admin_growth_auth";
 
 async function fetchAdminGrowthStats(authHeader: string): Promise<AdminGrowthStats> {
-  const response = await fetch(`/api/merchant/admin-growth`, {
+  const response = await fetch(resolveApiUrl(`/api/merchant/admin-growth`), {
     headers: { Authorization: authHeader },
   });
 
