@@ -176,12 +176,12 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
             <Button
               variant="outline"
               size="sm"
               onClick={() => queryClient.invalidateQueries({ queryKey: getGetMerchantStatsQueryKey() })}
-              className="h-9 px-3 rounded-lg gap-1.5 text-xs font-medium"
+              className="h-10 sm:h-9 px-3 rounded-lg gap-1.5 text-xs font-medium shrink-0"
               disabled={isFetching}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
@@ -191,7 +191,7 @@ export default function Dashboard() {
             <Button
               onClick={() => setCreateModalOpen(true)}
               size="sm"
-              className="h-9 px-4 rounded-lg text-xs font-medium gap-1.5"
+              className="flex-1 sm:flex-none h-10 sm:h-9 px-4 rounded-lg text-xs font-medium gap-1.5 justify-center"
             >
               <Plus className="h-4 w-4" />
               <span>Create payment</span>
@@ -200,53 +200,53 @@ export default function Dashboard() {
         </div>
 
         {/* KPI strip */}
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl bg-brand-panel text-brand-panel-foreground border border-brand-panel-border p-5 flex flex-col justify-between gap-4">
-            <span className="text-xs font-medium text-brand-panel-muted">Total collected</span>
-            <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-brand-panel-foreground tabular-nums">
+        <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-brand-panel text-brand-panel-foreground border border-brand-panel-border p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-brand-panel-muted">Total collected</span>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-3xl font-bold tracking-tight text-brand-panel-foreground tabular-nums truncate">
                 {statsLoading ? (
-                  <Skeleton className="h-8 w-28 bg-white/15" />
+                  <Skeleton className="h-7 sm:h-8 w-24 sm:w-28 bg-white/15" />
                 ) : (
                   formatRupees(stats?.totalCollected || 0)
                 )}
               </p>
-              <p className="text-xs text-brand-panel-accent mt-1 font-medium">
-                All confirmed payments
+              <p className="text-[11px] sm:text-xs text-brand-panel-accent mt-1 font-medium">
+                All confirmed
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-4">
-            <span className="text-xs font-medium text-muted-foreground">Pending review</span>
+          <div className="rounded-xl bg-card border border-border p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-muted-foreground">Pending review</span>
             <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
-                {statsLoading ? <Skeleton className="h-8 w-14" /> : pendingCount}
+              <p className="text-xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                {statsLoading ? <Skeleton className="h-7 sm:h-8 w-12" /> : pendingCount}
               </p>
-              <p className="text-xs text-warning mt-1">Awaiting UTR confirmation</p>
+              <p className="text-[11px] sm:text-xs text-warning mt-1">Awaiting UTR</p>
             </div>
           </div>
 
-          <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-4">
-            <span className="text-xs font-medium text-muted-foreground">Confirmed today</span>
+          <div className="rounded-xl bg-card border border-border p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-muted-foreground">Confirmed today</span>
             <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
-                {statsLoading ? <Skeleton className="h-8 w-14" /> : confirmedToday}
+              <p className="text-xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                {statsLoading ? <Skeleton className="h-7 sm:h-8 w-12" /> : confirmedToday}
               </p>
-              <p className="text-xs text-muted-foreground mt-1 tabular-nums">
-                {stats?.successRate || 0}% overall confirmation rate
+              <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 tabular-nums">
+                {stats?.successRate || 0}% confirmed
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-4">
-            <span className="text-xs font-medium text-muted-foreground">Rejected</span>
+          <div className="rounded-xl bg-card border border-border p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-muted-foreground">Rejected</span>
             <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
-                {statsLoading ? <Skeleton className="h-8 w-14" /> : rejectedCount}
+              <p className="text-xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                {statsLoading ? <Skeleton className="h-7 sm:h-8 w-12" /> : rejectedCount}
               </p>
-              <p className="text-xs text-muted-foreground mt-1 tabular-nums">
-                {avgProcessingTime ? `Avg review time: ${avgProcessingTime}m` : "No confirmed reviews yet"}
+              <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 tabular-nums truncate">
+                {avgProcessingTime ? `Avg: ${avgProcessingTime}m` : "No reviews yet"}
               </p>
             </div>
           </div>

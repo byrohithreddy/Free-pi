@@ -113,9 +113,9 @@ export default function Landing() {
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
       {/* Top Bar Contract: Brand | Nav links | Primary action */}
-      <header className="sticky top-0 z-30 h-16 border-b border-border bg-background/95 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-6">
-          <Link href="/" className="inline-flex items-center gap-2.5 shrink-0">
+      <header className="sticky top-0 z-30 h-15 sm:h-16 border-b border-border bg-background/95 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto h-full px-3.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-6">
+          <Link href="/" className="inline-flex items-center gap-2 sm:gap-2.5 shrink-0">
             <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
               <BsQrCode className="h-4 w-4" />
             </div>
@@ -142,21 +142,21 @@ export default function Landing() {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Button
               type="button"
               variant="outline"
               size="icon"
               onClick={() => setIsDark((prev) => !prev)}
               aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-              className="h-9 w-9"
+              className="h-9 w-9 shrink-0"
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
-            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+            <Button asChild variant="ghost" size="sm" className="h-9 px-2.5 sm:px-3 text-xs sm:text-sm whitespace-nowrap">
               <Link href="/login">Sign in</Link>
             </Button>
-            <Button asChild size="sm">
+            <Button asChild size="sm" className="h-9 px-3 sm:px-4 text-xs sm:text-sm whitespace-nowrap">
               <Link href="/register">Get started</Link>
             </Button>
           </div>
@@ -166,26 +166,26 @@ export default function Landing() {
       <main>
         {/* Hero */}
         <section className="border-b border-border">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-            <div className="lg:col-span-7 space-y-6">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-11 sm:py-24 grid grid-cols-1 lg:grid-cols-12 gap-9 lg:gap-10 items-center">
+            <div className="lg:col-span-7 space-y-5 sm:space-y-6">
               <p className="text-xs font-semibold tracking-wide text-primary">
                 Open-source UPI payment infrastructure
               </p>
-              <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-bold tracking-[-0.035em] leading-[1.06] text-foreground [text-wrap:balance]">
+              <h1 className="text-3xl sm:text-5xl lg:text-[56px] font-bold tracking-[-0.035em] leading-[1.08] text-foreground [text-wrap:balance]">
                 Direct UPI checkout, built for developers.
               </h1>
-              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl">
+              <p className="text-[15px] sm:text-lg text-muted-foreground leading-relaxed max-w-xl">
                 Generate hosted UPI payment pages with one API call. Funds settle straight to your own VPA with zero transaction fees, while you verify UTR references in a clean dashboard.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button asChild size="lg">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
+                <Button asChild size="lg" className="w-full sm:w-auto justify-center">
                   <Link href="/register">
                     <span>Create free account</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
-                <Button asChild variant="secondary" size="lg">
+                <Button asChild variant="secondary" size="lg" className="w-full sm:w-auto justify-center">
                   <Link href="/playground">
                     <FlaskConical className="h-4 w-4" />
                     <span>Open API Playground</span>
@@ -270,8 +270,8 @@ export default function Landing() {
 
         {/* How it works */}
         <section id="how-it-works" className="border-b border-border">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
-            <div className="max-w-xl mb-12">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
+            <div className="max-w-xl mb-8 sm:mb-12">
               <p className="text-xs font-semibold text-primary mb-2">How it works</p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Three steps from API call to verified payment.
@@ -299,15 +299,15 @@ export default function Landing() {
 
         {/* API Documentation Section */}
         <section id="api" className="border-b border-border bg-muted/40 scroll-mt-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
             <ApiDocsSection variant="landing" />
           </div>
         </section>
 
         {/* Asymmetric Features Bento */}
         <section id="features" className="border-b border-border">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
-            <div className="max-w-xl mb-12">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
+            <div className="max-w-xl mb-8 sm:mb-12">
               <p className="text-xs font-semibold text-primary mb-2">Features</p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Everything needed to collect and reconcile UPI payments.
@@ -420,8 +420,8 @@ export default function Landing() {
 
         {/* Roadmap */}
         <section className="border-b border-border bg-muted/40">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
-            <div className="max-w-xl mb-10">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
+            <div className="max-w-xl mb-8 sm:mb-10">
               <p className="text-xs font-semibold text-primary mb-2">Status & Roadmap</p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 What is shipped today and what comes next.
@@ -453,8 +453,8 @@ export default function Landing() {
 
         {/* FAQ */}
         <section id="faq" className="border-b border-border">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
-            <div className="max-w-xl mb-10">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
+            <div className="max-w-xl mb-8 sm:mb-10">
               <p className="text-xs font-semibold text-primary mb-2">FAQ</p>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Common questions
@@ -481,9 +481,9 @@ export default function Landing() {
         </section>
 
         {/* Closing CTA Band */}
-        <section className="py-16 sm:py-20">
+        <section className="py-12 sm:py-20">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="rounded-2xl bg-brand-panel border border-brand-panel-border p-8 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="rounded-2xl bg-brand-panel border border-brand-panel-border p-6 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div className="space-y-2 max-w-lg">
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-brand-panel-foreground">
                   Ready to accept direct UPI payments?
@@ -492,8 +492,8 @@ export default function Landing() {
                   Create a merchant account in under a minute and test your integration inside the API Playground.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
-                <Button asChild size="lg" className="bg-brand-panel-accent text-[#0A0C09] border-brand-panel-accent hover:brightness-110">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 shrink-0 w-full sm:w-auto">
+                <Button asChild size="lg" className="w-full sm:w-auto justify-center bg-brand-panel-accent text-[#0A0C09] border-brand-panel-accent hover:brightness-110">
                   <Link href="/register">
                     <span>Get started free</span>
                     <ArrowRight className="h-4 w-4" />
@@ -503,7 +503,7 @@ export default function Landing() {
                   asChild
                   variant="outline"
                   size="lg"
-                  className="bg-black/20 border-brand-panel-border text-brand-panel-foreground hover:bg-black/35 hover:border-brand-panel-accent/60"
+                  className="w-full sm:w-auto justify-center bg-black/20 border-brand-panel-border text-brand-panel-foreground hover:bg-black/35 hover:border-brand-panel-accent/60"
                 >
                   <Link href="/login">Sign in</Link>
                 </Button>

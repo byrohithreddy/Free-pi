@@ -33,6 +33,7 @@ import {
   SidebarFooter,
   SidebarGroupLabel,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -62,6 +63,22 @@ function getInitials(name?: string) {
   const parts = name.trim().split(/\s+/).slice(0, 2);
   return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || "M";
 }
+
+function MobileDrawerAutoClose({ location }: { location: string }) {
+  const { setOpenMobile } = useSidebar();
+  useEffect(() => {
+    setOpenMobile(false);
+  }, [location, setOpenMobile]);
+  return null;
+}
+
+const MOBILE_NAV_ITEMS = [
+  { label: "Home", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Txns", href: "/transactions", icon: Receipt },
+  { label: "Rotate", href: "/upi-rotation", icon: Repeat },
+  { label: "Keys", href: "/api-keys", icon: KeySquare },
+  { label: "Settings", href: "/settings", icon: Settings },
+];
 
 export function AppLayout({ children }: AppLayoutProps) {
   const { merchant, isLoading, logout } = useAuth();
@@ -109,7 +126,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   }
 
   if (!merchant) {
-    return <>{children}</>;
+    return null;
   }
 
   const navItems = [
@@ -132,7 +149,8 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-background font-sans text-foreground">
+      <MobileDrawerAutoClose location={location} />
+      <div className="flex min-h-svh w-full bg-background font-sans text-foreground">
         <Sidebar className="border-r border-sidebar-border bg-sidebar text-sidebar-foreground w-[244px] flex-shrink-0">
           <SidebarHeader className="px-4 pt-5 pb-4 border-b border-sidebar-border/70">
             <Link href="/dashboard" className="flex items-center gap-2.5 group">
@@ -255,10 +273,10 @@ export function AppLayout({ children }: AppLayoutProps) {
           </SidebarFooter>
         </Sidebar>
 
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          <header className="h-14 border-b border-border bg-background/95 backdrop-blur-sm sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <SidebarTrigger className="md:hidden" />
+        <div className="flex-1 flex flex-col min-w-0">
+          <header className="h-14 border-b border-border bg-background/95 backdrop-blur-sm sticky top-0 z-20 flex items-center justify-between px-3.5 sm:px-6 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <SidebarTrigger className="md:hidden h-9 w-9 shrink-0" />
               <div className="flex items-center gap-2 text-sm min-w-0">
                 <span className="hidden sm:inline text-muted-foreground truncate">
                   {merchant.businessName}
@@ -300,9 +318,34 @@ export function AppLayout({ children }: AppLayoutProps) {
             </div>
           </header>
 
-          <main className="flex-1 overflow-y-auto bg-background">
+          <main className="flex-1 overflow-y-auto overflow-x-clip bg-background pb-20 md:pb-0">
             <div className="min-h-full">{children}</div>
           </main>
+
+          {/* Mobile bottom navigation */}
+          <nav
+            aria-label="Mobile workspace navigation"
+            className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+          >
+            <div className="grid grid-cols-5 h-16">
+              {MOBILE_NAV_ITEMS.map((item) => {
+                const isActive =
+                  location === item.href || location.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                      isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <item.icon className="h-4.5 w-4.5 shrink-0" />
+                    <span className="truncate max-w-full px-1">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
         </div>
       </div>
 

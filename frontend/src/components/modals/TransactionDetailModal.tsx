@@ -166,7 +166,7 @@ export function TransactionDetailModal({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto bg-card border-border rounded-xl p-6">
+      <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-lg max-h-[88svh] overflow-y-auto bg-card border-border rounded-xl p-4 sm:p-6">
         <DialogHeader className="space-y-1">
           <div className="flex items-center justify-between gap-3 pr-6">
             <DialogTitle className="text-lg font-semibold text-foreground">

@@ -30,31 +30,82 @@ const queryClient = new QueryClient({
   },
 });
 
+function SessionLoading() {
+  return (
+    <div className="flex min-h-svh w-full flex-col items-center justify-center bg-background gap-3 p-4">
+      <div className="h-10 w-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+        <div className="h-4 w-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+      </div>
+      <p className="text-sm text-muted-foreground">Checking session...</p>
+    </div>
+  );
+}
+
+function SessionError({
+  message,
+  onRetry,
+  onSignOut,
+}: {
+  message: string;
+  onRetry: () => void;
+  onSignOut: () => void;
+}) {
+  return (
+    <div className="flex min-h-svh w-full items-center justify-center bg-background p-4 font-sans">
+      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 space-y-4 text-center">
+        <h1 className="text-lg font-semibold text-foreground">Session check failed</h1>
+        <p className="text-xs text-muted-foreground leading-relaxed">{message}</p>
+        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="flex-1 h-10 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:brightness-110 transition cursor-pointer"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="flex-1 h-10 rounded-lg border border-border bg-background text-foreground text-sm font-medium hover:bg-muted transition cursor-pointer"
+          >
+            Go to sign in
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
-  const { token, isLoading } = useAuth();
+  const { token, merchant, isLoading, authError, retryAuth, logout } = useAuth();
   const [, setLocation] = useLocation();
 
   useEffect(() => {
-    if (!isLoading && !token) {
+    if (!isLoading && (!token || (!merchant && !authError))) {
       setLocation("/login");
     }
-  }, [token, isLoading, setLocation]);
+  }, [token, merchant, isLoading, authError, setLocation]);
 
-  if (isLoading || !token) return null;
+  if (isLoading) return <SessionLoading />;
+  if (authError) {
+    return <SessionError message={authError} onRetry={retryAuth} onSignOut={logout} />;
+  }
+  if (!token || !merchant) return null;
   return <Component />;
 }
 
 function AuthRoute({ component: Component }: { component: React.ComponentType }) {
-  const { token, isLoading } = useAuth();
+  const { merchant, isLoading } = useAuth();
   const [, setLocation] = useLocation();
 
   useEffect(() => {
-    if (!isLoading && token) {
+    if (!isLoading && merchant) {
       setLocation("/dashboard");
     }
-  }, [token, isLoading, setLocation]);
+  }, [merchant, isLoading, setLocation]);
 
-  if (isLoading || token) return null;
+  if (isLoading) return <SessionLoading />;
+  if (merchant) return null;
   return <Component />;
 }
 

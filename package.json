@@ -13,7 +13,7 @@
     "lint": "node --check server.js && node --check backend/src/index.js && node --check backend/src/lib/auth.js && node --check backend/src/lib/cache.js && node --check backend/src/lib/db.js && node --check backend/src/lib/rateLimit.js && node --check backend/src/lib/upi.js && node --check backend/src/lib/utils.js && node --check backend/src/lib/validate.js && node --check backend/src/middleware/auth.js && node --check backend/src/routes/auth.js && node --check backend/src/routes/merchant.js && node --check backend/src/routes/payments.js && node --check backend/src/routes/public.js && node --check backend/src/routes/statusChecker.js",
     "cf:dev": "npx wrangler dev --config backend/wrangler.toml",
     "cf:deploy:backend": "npx wrangler deploy --config backend/wrangler.toml",
-    "cf:deploy:frontend": "npm run build && npx wrangler pages deploy frontend/dist --project-name=free-pi",
+    "cf:deploy:frontend": "npm run build && npx wrangler pages deploy frontend/dist --project-name=free-pi-frontend",
     "db:init": "npx wrangler d1 execute upi-payments --remote --config backend/wrangler.toml --file=./backend/schema.sql",
     "db:verify": "npx wrangler d1 execute upi-payments --remote --config backend/wrangler.toml --command=\"SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;\""
   },

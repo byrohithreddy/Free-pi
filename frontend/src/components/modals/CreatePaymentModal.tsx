@@ -119,7 +119,7 @@ export function CreatePaymentModal({ open, onOpenChange }: CreatePaymentModalPro
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md bg-card border-border rounded-xl p-6">
+      <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-md max-h-[88svh] overflow-y-auto bg-card border-border rounded-xl p-4 sm:p-6">
         <DialogHeader className="space-y-1">
           <DialogTitle className="text-lg font-semibold text-foreground">
             {createdUrl ? "Payment link ready" : "Create payment link"}

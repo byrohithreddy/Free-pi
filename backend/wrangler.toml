@@ -11,7 +11,7 @@ NODE_ENV = "production"
 # Required for separate Cloudflare Pages + Workers deployments:
 # Comma-separated exact origin allowlist (never use "*" or wildcard *.pages.dev).
 # The first origin is also used when generating hosted paymentUrl links.
-FRONTEND_URL = "https://REPLACE_WITH_YOUR_PAGES_DOMAIN.pages.dev"
+FRONTEND_URL = "https://free-pi-frontend.pages.dev"
 
 # Secrets (set with `npx wrangler secret put <NAME> --config backend/wrangler.toml`):
 # - JWT_SECRET
