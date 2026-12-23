@@ -1,9 +1,0 @@
-name = "free-pi-frontend"
-pages_build_output_dir = "dist"
-compatibility_date = "2024-12-01"
-
-# Configure VITE_API_URL in Cloudflare Pages → Settings → Environment variables
-# (or pass it at build time) pointing to your deployed backend Worker URL:
-#   VITE_API_URL=https://free-pi-api.<your-subdomain>.workers.dev
-#
-# Never put secrets (JWT_SECRET, TRANSACTION_SECRET, sk_live_ keys) in Pages env vars.
