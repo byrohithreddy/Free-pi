@@ -111,7 +111,7 @@ export default function Transactions() {
           <Button
             onClick={() => setCreateModalOpen(true)}
             size="sm"
-            className="h-9 px-4 rounded-lg text-xs font-medium gap-1.5 shrink-0 self-start sm:self-auto"
+            className="h-10 sm:h-9 px-4 rounded-lg text-xs font-medium gap-1.5 shrink-0 w-full sm:w-auto justify-center"
           >
             <Plus className="h-4 w-4" />
             <span>New payment</span>
@@ -120,7 +120,7 @@ export default function Transactions() {
 
         {/* Toolbar */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          <div className="inline-flex items-center p-1 rounded-lg bg-muted border border-border overflow-x-auto self-start">
+          <div className="flex items-center p-1 rounded-lg bg-muted border border-border overflow-x-auto max-w-full">
             {STATUS_TABS.map((tab) => {
               const active = status === tab.id;
               return (
@@ -129,7 +129,7 @@ export default function Transactions() {
                   type="button"
                   onClick={() => handleStatusChange(tab.id)}
                   aria-pressed={active}
-                  className={`px-3 h-7 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`flex-1 sm:flex-none px-3 h-8 sm:h-7 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     active
                       ? "bg-accent text-accent-foreground border border-primary/30 font-semibold"
                       : "text-muted-foreground border border-transparent hover:text-foreground"
@@ -166,9 +166,76 @@ export default function Transactions() {
           </div>
         </div>
 
-        {/* Ledger Table */}
+        {/* Ledger List (mobile cards + desktop table) */}
         <div className="rounded-xl border border-border bg-card overflow-hidden flex-1 flex flex-col">
-          <div className="overflow-x-auto flex-1">
+          {/* Mobile card view */}
+          <div className="md:hidden divide-y divide-border flex-1">
+            {isLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-4 w-16" />
+                  </div>
+                  <Skeleton className="h-3.5 w-40" />
+                  <Skeleton className="h-3 w-32" />
+                </div>
+              ))
+            ) : data?.transactions.length === 0 ? (
+              <div className="py-16 px-6 text-center">
+                <p className="text-sm font-medium text-foreground">No transactions found</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Try clearing your search query or switching the status filter.
+                </p>
+              </div>
+            ) : (
+              data?.transactions.map((tx) => (
+                <button
+                  key={tx.id}
+                  type="button"
+                  onClick={() => setSelectedTxId(tx.transactionId)}
+                  className={`w-full text-left p-4 space-y-2 hover:bg-muted/40 active:bg-muted/60 transition-colors cursor-pointer ${
+                    isFetching ? "opacity-75" : ""
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-foreground truncate">
+                        {tx.orderId || tx.id.slice(0, 8)}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">
+                        {tx.customerName || "Direct checkout"}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-semibold text-foreground tabular-nums">
+                        {formatRupees(tx.amount, 2)}
+                      </p>
+                      <div className="mt-0.5">
+                        <StatusCell status={tx.status} />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                    <span className="font-mono truncate max-w-[65%]">
+                      {tx.receivingUpiId || "—"}
+                    </span>
+                    <span className="tabular-nums shrink-0">
+                      {format(new Date(tx.createdAt), "MMM d · h:mm a")}
+                    </span>
+                  </div>
+                  {tx.utrNumber && (
+                    <p className="text-[11px] font-mono text-foreground/80 tabular-nums">
+                      UTR: {tx.utrNumber}
+                    </p>
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+
+          {/* Desktop table view */}
+          <div className="hidden md:block overflow-x-auto flex-1">
             <Table>
               <TableHeader className="bg-muted/40">
                 <TableRow className="border-border hover:bg-transparent">

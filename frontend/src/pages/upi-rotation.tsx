@@ -571,7 +571,7 @@ export default function UpiRotationPage() {
 
             {/* Per-UPI Usage Breakdown */}
             <section className="rounded-xl border border-border bg-card overflow-hidden">
-              <div className="p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold text-foreground">
                     Usage breakdown by UPI ID
@@ -582,7 +582,7 @@ export default function UpiRotationPage() {
                   </p>
                 </div>
 
-                <Button asChild variant="outline" size="sm" className="h-8 self-start sm:self-auto text-xs">
+                <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 self-start sm:self-auto text-xs">
                   <Link href="/transactions">
                     <span>View transactions</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -590,7 +590,60 @@ export default function UpiRotationPage() {
                 </Button>
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile card view */}
+              <div className="md:hidden divide-y divide-border">
+                {!data?.stats || data.stats.length === 0 ? (
+                  <p className="py-10 px-4 text-center text-xs text-muted-foreground">
+                    Create a payment link or API request to see per-UPI usage stats here.
+                  </p>
+                ) : (
+                  data.stats.map((row) => (
+                    <div key={row.upiId} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs font-semibold text-foreground truncate">
+                            {row.upiId}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            {row.isPrimary ? "Primary" : "Backup"} ·{" "}
+                            <span className={row.isActive ? "text-primary font-medium" : ""}>
+                              {row.isActive
+                                ? "Active"
+                                : data.extraUpiIds.some(
+                                    (e) => e.upiId.toLowerCase() === row.upiId.toLowerCase()
+                                  )
+                                ? "Paused"
+                                : "Previous"}
+                            </span>
+                            {row.label ? ` · ${row.label}` : ""}
+                          </p>
+                        </div>
+                        <p className="font-mono text-xs font-semibold text-foreground tabular-nums shrink-0">
+                          {formatRupees(row.confirmedAmount, 2)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-primary transition-all"
+                            style={{ width: `${Math.min(Math.max(row.sharePercent, 0), 100)}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[11px] text-foreground tabular-nums shrink-0">
+                          {row.sharePercent.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-[11px] text-muted-foreground tabular-nums">
+                        <span>Total: <strong className="text-foreground">{row.totalCount}</strong></span>
+                        <span>Confirmed: <strong className="text-foreground">{row.confirmedCount}</strong></span>
+                        <span className="text-right">Pending: <strong className="text-foreground">{row.pendingCount}</strong></span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <Table>
                   <TableHeader className="bg-muted/40">
                     <TableRow className="border-border hover:bg-transparent">

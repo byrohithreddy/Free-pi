@@ -138,48 +138,48 @@ export default function Analytics() {
         </div>
 
         {/* KPI row */}
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl bg-brand-panel text-brand-panel-foreground border border-brand-panel-border p-5 flex flex-col justify-between gap-3">
-            <span className="text-xs font-medium text-brand-panel-muted">Period revenue</span>
-            <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-brand-panel-foreground tabular-nums">
+        <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-brand-panel text-brand-panel-foreground border border-brand-panel-border p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-brand-panel-muted">Period revenue</span>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-3xl font-bold tracking-tight text-brand-panel-foreground tabular-nums truncate">
                 {formatRupees(periodRevenue)}
               </p>
-              <p className="text-xs text-brand-panel-accent font-medium mt-1">
-                Confirmed in last {timeRange}d
+              <p className="text-[11px] sm:text-xs text-brand-panel-accent font-medium mt-1">
+                Last {timeRange}d
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-3">
-            <span className="text-xs font-medium text-muted-foreground">Confirmation rate</span>
+          <div className="rounded-xl bg-card border border-border p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-muted-foreground">Confirm rate</span>
             <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+              <p className="text-xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
                 {stats?.successRate || 0}%
               </p>
-              <p className="text-xs text-muted-foreground mt-1">Overall settled share</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground mt-1">Settled share</p>
             </div>
           </div>
 
-          <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-3">
-            <span className="text-xs font-medium text-muted-foreground">Unique payers</span>
+          <div className="rounded-xl bg-card border border-border p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-muted-foreground">Unique payers</span>
             <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+              <p className="text-xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
                 {uniqueCustomersCount}
               </p>
-              <p className="text-xs text-muted-foreground mt-1 tabular-nums">
-                Across {periodTxs.length} requests
+              <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 tabular-nums">
+                {periodTxs.length} requests
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-3">
-            <span className="text-xs font-medium text-muted-foreground">Average order</span>
+          <div className="rounded-xl bg-card border border-border p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-muted-foreground">Avg order</span>
             <div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+              <p className="text-xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
                 ₹{avgTicketSize}
               </p>
-              <p className="text-xs text-muted-foreground mt-1">Per confirmed payment</p>
+              <p className="text-[11px] sm:text-xs text-muted-foreground mt-1">Confirmed avg</p>
             </div>
           </div>
         </div>

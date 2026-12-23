@@ -89,7 +89,7 @@ export default function ApiKeys() {
               Server-side credentials for creating UPI payment requests.
             </p>
           </div>
-          <Button asChild size="sm" className="h-9 px-4 rounded-lg text-xs font-medium gap-1.5 self-start sm:self-auto">
+          <Button asChild size="sm" className="h-10 sm:h-9 px-4 rounded-lg text-xs font-medium gap-1.5 w-full sm:w-auto justify-center">
             <Link href="/playground">
               <FlaskConical className="h-3.5 w-3.5" />
               <span>Test API Live</span>
